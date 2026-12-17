@@ -1,0 +1,3230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SILAPAK — Sistem Laporan Supervisi Akademik | SD Negeri Teratau</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS (XLSX) untuk Impor & Template Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        heading: ['Plus Jakarta Sans', 'sans-serif'],
+                        serifDoc: ['"Times New Roman"', 'Times', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Visual saat Mode Edit Teks Langsung aktif di kertas laporan */
+        .direct-edit-active {
+            outline: 2.5px dashed #0284c7;
+            background-color: #f8fafc !important;
+            transition: all 0.2s ease;
+        }
+        .direct-edit-active:focus {
+            outline: 2.5px solid #0369a1;
+            background-color: #ffffff !important;
+        }
+
+        /* Dokumen Laporan A4 Times New Roman 12pt */
+        .paper-sheet {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 12pt;
+            line-height: 1.5;
+            color: #000000;
+        }
+
+        /* Konfigurasi Cetak / Save as PDF */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #main-content {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            #view-laporan {
+                display: block !important;
+                padding: 0 !important;
+            }
+            .paper-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                font-size: 12pt !important;
+                line-height: 1.5 !important;
+            }
+            .direct-edit-active {
+                outline: none !important;
+                background-color: #ffffff !important;
+            }
+            .avoid-break, tr, td, th {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 1.8cm 2cm 1.8cm 2.2cm;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-blue-900 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal (Tanpa browser confirm/alert) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 class="font-heading font-bold text-lg text-slate-900" id="confirm-title">Konfirmasi</h3>
+            </div>
+            <p class="text-slate-600 text-sm mb-6 leading-relaxed" id="confirm-message">Apakah Anda yakin?</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">Batal</button>
+                <button type="button" id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition shadow-sm cursor-pointer">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layout Utama -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- Mobile Top Header -->
+        <header class="lg:hidden bg-blue-950 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md no-print">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center font-bold text-white shadow">
+                    <i class="fa-solid fa-file-signature"></i>
+                </div>
+                <div>
+                    <h1 class="font-heading font-bold text-base leading-tight">SILAPAK</h1>
+                    <p class="text-[11px] text-blue-200">Sistem Laporan Supervisi Akademik</p>
+                </div>
+            </div>
+            <button type="button" onclick="toggleMobileSidebar()" class="p-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white cursor-pointer">
+                <i class="fa-solid fa-bars text-lg"></i>
+            </button>
+        </header>
+
+        <!-- Sidebar Navigasi (5 Menu Utama + Tombol Contoh Simulasi) -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-blue-950 text-blue-100 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 shadow-xl no-print">
+            <!-- Brand Header -->
+            <div class="p-5 border-b border-blue-900 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white text-xl shadow-lg shrink-0">
+                        <i class="fa-solid fa-file-signature"></i>
+                    </div>
+                    <div>
+                        <span class="font-heading font-extrabold text-lg text-white tracking-tight block">SILAPAK</span>
+                        <span class="text-[11px] text-cyan-300 font-medium leading-tight block">Sistem Laporan Supervisi Akademik</span>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 text-blue-300 hover:text-white cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Info Sekolah Aktif -->
+            <div class="px-5 py-3.5 bg-blue-900/50 border-b border-blue-900">
+                <p id="sidebar-school-name" class="text-xs font-bold text-white truncate">SD Negeri Teratau</p>
+                <p id="sidebar-kepsek-name" class="text-[11px] text-blue-200 truncate mt-0.5">Kepsek: Syahrani, S.Pd</p>
+            </div>
+            <!-- 6 Menu Utama + Tombol Simulasi -->
+            <nav class="flex-1 px-3.5 py-4 space-y-1.5 overflow-y-auto">
+                <button type="button" onclick="switchTab('beranda')" id="nav-beranda" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left cursor-pointer">
+                    <i class="fa-solid fa-house w-5 text-center"></i>
+                    <span>1. Beranda (Dashboard)</span>
+                </button>
+
+                <button type="button" onclick="switchTab('profil')" id="nav-profil" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left cursor-pointer">
+                    <i class="fa-solid fa-school w-5 text-center"></i>
+                    <span>2. Profil Sekolah & Logo</span>
+                </button>
+
+                <button type="button" onclick="switchTab('guru')" id="nav-guru" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left cursor-pointer">
+                    <i class="fa-solid fa-chalkboard-user w-5 text-center"></i>
+                    <span>3. Data Guru</span>
+                    <span id="badge-guru-count" class="ml-auto bg-blue-900 text-blue-200 text-xs py-0.5 px-2 rounded-full">0</span>
+                </button>
+
+                <button type="button" onclick="switchTab('form')" id="nav-form" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left cursor-pointer">
+                    <i class="fa-solid fa-clipboard-list w-5 text-center"></i>
+                    <span>4. Input Supervisi Baru</span>
+                </button>
+
+                <button type="button" onclick="openPreviewTab()" id="nav-laporan" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left cursor-pointer">
+                    <i class="fa-solid fa-print w-5 text-center"></i>
+                    <span>5. Pratinjau & Cetak Laporan</span>
+                </button>
+
+                <button type="button" onclick="switchTab('riwayat')" id="nav-riwayat" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left cursor-pointer">
+                    <i class="fa-solid fa-box-archive w-5 text-center"></i>
+                    <span>6. Riwayat Supervisi</span>
+                    <span id="badge-riwayat-count" class="ml-auto bg-blue-900 text-blue-200 text-xs py-0.5 px-2 rounded-full">0</span>
+                </button>
+
+                <!-- Tombol Cepat Contoh Simulasi -->
+                <div class="pt-3 mt-3 border-t border-blue-900">
+                    <button type="button" onclick="runQuickSimulation()" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md transition cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Isi Contoh Simulasi</span>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- Footer Sidebar -->
+            <div class="p-4 border-t border-blue-900 text-xs text-blue-300 space-y-1.5">
+                <div class="flex items-center gap-2 text-blue-100 font-semibold">
+                    <i class="fa-solid fa-book-open text-cyan-400"></i>
+                    <span>Pembelajaran Mendalam</span>
+                </div>
+                <p class="text-[11px] leading-relaxed text-blue-300/90">Supervisi Akademik Non-Judgmental & Coaching Klinis (Model Glickman).</p>
+                <div class="pt-2 border-t border-blue-900/80 text-[11px]">
+                    <span class="text-cyan-300 font-semibold block">Developer: Syahrani Awank, SD Negeri Teratau</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Backdrop Mobile Sidebar -->
+        <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden no-print"></div>
+
+        <!-- Konten Utama -->
+        <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full flex flex-col justify-between">
+            <div>
+
+                <!-- ========================================================= -->
+                <!-- MENU 1: BERANDA (DASHBOARD STATISTIK REAL-TIME)           -->
+                <!-- ========================================================= -->
+                <section id="view-beranda" class="tab-view space-y-6">
+                    <!-- Welcome Hero Banner -->
+                    <div class="bg-gradient-to-r from-blue-950 via-blue-900 to-sky-900 text-white rounded-2xl p-6 sm:p-8 shadow-md relative overflow-hidden">
+                        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-300 bg-white/10 px-3 py-1 rounded-full mb-2.5">
+                                    <i class="fa-solid fa-chart-pie"></i> Dashboard Supervisi Akademik
+                                </span>
+                                <h2 class="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight">Selamat Datang, <span id="dash-kepsek-name">Syahrani, S.Pd</span></h2>
+                                <p class="text-sm text-blue-100 mt-1.5 max-w-2xl">
+                                    Pantau progres ketercapaian supervisi akademik Pembelajaran Mendalam (<em>non-judgmental</em>) di <strong id="dash-school-name">SD Negeri Teratau</strong> secara <em>real-time</em>.
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                                <button type="button" onclick="resetSupervisiForm(); switchTab('form');" class="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm px-5 py-3 rounded-xl shadow-md transition cursor-pointer">
+                                    <i class="fa-solid fa-plus"></i> Input Supervisi Baru
+                                </button>
+                                <button type="button" onclick="switchTab('guru')" class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold text-xs sm:text-sm px-4 py-3 rounded-xl transition cursor-pointer">
+                                    <i class="fa-solid fa-users"></i> Kelola Guru
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4 Kartu Statistik Utama Real-Time -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <!-- Total Guru -->
+                        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-chalkboard-user"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Data Guru</p>
+                                <p id="dash-total-guru" class="font-heading text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+                                <p class="text-[11px] text-slate-400">Terdaftar di sekolah</p>
+                            </div>
+                        </div>
+
+                        <!-- Guru Sudah Disupervisi -->
+                        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-user-check"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sudah Disupervisi</p>
+                                <div class="flex items-baseline gap-2 mt-0.5">
+                                    <p id="dash-sudah-count" class="font-heading text-2xl font-extrabold text-emerald-700">0</p>
+                                    <span id="dash-sudah-pct" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800">0%</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Dari total guru aktif</p>
+                            </div>
+                        </div>
+
+                        <!-- Guru Belum Disupervisi -->
+                        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-user-clock"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Belum Disupervisi</p>
+                                <div class="flex items-baseline gap-2 mt-0.5">
+                                    <p id="dash-belum-count" class="font-heading text-2xl font-extrabold text-amber-700">0</p>
+                                    <span id="dash-belum-pct" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">0%</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Perlu dijadwalkan</p>
+                            </div>
+                        </div>
+
+                        <!-- Total Arsip Laporan -->
+                        <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-box-archive"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Arsip Laporan</p>
+                                <p id="dash-total-laporan" class="font-heading text-2xl font-extrabold text-sky-800 mt-0.5">0</p>
+                                <p class="text-[11px] text-slate-400">Tersimpan di Riwayat</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar Visual Ketercapaian -->
+                    <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-heading font-bold text-base text-slate-900">Progres Ketercapaian Supervisi Akademik</h3>
+                                <p class="text-xs text-slate-500">Perbandingan persentase guru yang sudah dan belum mendapatkan supervisi akademik.</p>
+                            </div>
+                            <span id="dash-progress-summary" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-blue-50 text-blue-900 border border-blue-100 self-start sm:self-center">
+                                0 dari 0 Guru (0%)
+                            </span>
+                        </div>
+                        <div class="w-full h-5 bg-amber-100 rounded-full overflow-hidden flex border border-slate-200">
+                            <div id="dash-bar-sudah" class="h-full bg-emerald-600 transition-all duration-500 flex items-center justify-center text-[10px] font-bold text-white" style="width: 0%;"></div>
+                            <div id="dash-bar-belum" class="h-full bg-amber-400 transition-all duration-500 flex items-center justify-center text-[10px] font-bold text-slate-900" style="width: 100%;"></div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-5 text-xs font-medium text-slate-600 pt-1">
+                            <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span> Sudah Disupervisi (<strong id="dash-legend-sudah">0%</strong>)</span>
+                            <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-amber-400 inline-block"></span> Belum Disupervisi (<strong id="dash-legend-belum">0%</strong>)</span>
+                        </div>
+                    </div>
+
+                    <!-- Grid: Daftar Guru Belum Disupervisi & Distribusi Kuadran Glickman -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Daftar Guru Belum Disupervisi -->
+                        <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 flex flex-col">
+                            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                                <div>
+                                    <h3 class="font-heading font-bold text-base text-slate-900 flex items-center gap-2">
+                                        <i class="fa-solid fa-user-clock text-amber-600"></i> Guru Belum Disupervisi
+                                    </h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">Klik tombol pintas untuk langsung mengisi supervisi guru tersebut.</p>
+                                </div>
+                            </div>
+                            <div id="dash-belum-list" class="mt-4 space-y-2.5 flex-1">
+                                <!-- Dirender via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Distribusi Kuadran Guru (Glickman) -->
+                        <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 flex flex-col">
+                            <div class="pb-4 border-b border-slate-100">
+                                <h3 class="font-heading font-bold text-base text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-compass text-blue-800"></i> Distribusi Kuadran Guru (Glickman)
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Pemetaan karakteristik guru dari laporan supervisi yang tersimpan.</p>
+                            </div>
+                            <div id="dash-kuadran-list" class="mt-4 space-y-3 flex-1">
+                                <!-- Dirender via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Aktivitas Supervisi Terbaru -->
+                    <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80">
+                        <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                            <div>
+                                <h3 class="font-heading font-bold text-base text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-clock-rotate-left text-blue-800"></i> Aktivitas Supervisi Terbaru
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Laporan supervisi akademik terakhir yang disimpan ke arsip.</p>
+                            </div>
+                            <button type="button" onclick="switchTab('riwayat')" class="text-xs font-bold text-blue-800 hover:text-blue-950 underline cursor-pointer">
+                                Lihat Semua Arsip
+                            </button>
+                        </div>
+                        <div id="dash-recent-list" class="mt-4 space-y-2.5">
+                            <!-- Dirender via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Banner Identitas Developer di Beranda -->
+                    <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white rounded-2xl p-5 shadow-sm border border-blue-900/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 flex items-center justify-center text-xl shrink-0">
+                                <i class="fa-solid fa-code"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Identitas Pengembang Aplikasi</p>
+                                <p class="font-heading text-base font-bold text-white mt-0.5">Developer: Syahrani Awank, SD Negeri Teratau</p>
+                                <p class="text-xs text-blue-200/90 mt-0.5">SILAPAK &mdash; Sistem Laporan Supervisi Akademik Pembelajaran Mendalam (NPSN: 30302990)</p>
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-white/10 text-cyan-200 border border-white/15 shrink-0">
+                            <i class="fa-solid fa-shield-check"></i> Versi Mandiri Offline/Browser
+                        </span>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- MENU 2: MASTER DATA GURU                                  -->
+                <!-- ========================================================= -->
+                <section id="view-guru" class="tab-view hidden space-y-6">
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-800 bg-blue-50 px-3 py-1 rounded-full mb-2">
+                                    <i class="fa-solid fa-chalkboard-user"></i> Menu 2 &bull; Database Pendidik
+                                </span>
+                                <h2 class="font-heading text-2xl font-bold text-slate-900">Master Data Guru</h2>
+                                <p class="text-sm text-slate-500 mt-1">Kelola daftar guru SD Negeri Teratau agar data NIP, Kelas/Jabatan, dan Pangkat otomatis terisi saat membuat laporan supervisi.</p>
+                            </div>
+                            <!-- Tombol Unduh Template & Impor Excel -->
+                            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                                <button type="button" onclick="downloadExcelTemplate()" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition cursor-pointer">
+                                    <i class="fa-solid fa-file-arrow-down text-emerald-700"></i> Unduh Template Excel
+                                </button>
+                                <label class="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer">
+                                    <i class="fa-solid fa-file-excel"></i> Impor Data Excel
+                                    <input type="file" id="guru-excel-input" accept=".xlsx,.xls,.csv" onchange="handleExcelImport(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Form Tambah / Edit Guru -->
+                        <form id="form-guru" onsubmit="event.preventDefault(); saveTeacher();" class="mt-6 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                            <input type="hidden" id="guru-id">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 id="form-guru-title" class="font-heading font-bold text-base text-slate-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-user-plus text-blue-800"></i> Tambah Data Guru
+                                </h3>
+                                <button type="button" id="btn-cancel-edit-guru" onclick="resetFormGuru()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer">
+                                    Batal Edit
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap & Gelar <span class="text-red-500">*</span></label>
+                                    <input type="text" id="guru-nama" required placeholder="Contoh: Siti Rahmah, S.Pd.SD." class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">NIP / NUPTK</label>
+                                    <input type="text" id="guru-nip" placeholder="Contoh: 19860514 201001 2 012" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Jabatan / Guru Kelas <span class="text-red-500">*</span></label>
+                                    <input type="text" id="guru-jabatan" required placeholder="Contoh: Guru Kelas V" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Pangkat / Golongan</label>
+                                    <input type="text" id="guru-pangkat" placeholder="Contoh: Penata / III.c" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex justify-end">
+                                <button type="submit" id="btn-submit-guru" class="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+                                    <i class="fa-solid fa-plus"></i> Simpan Data Guru
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Tabel Daftar Guru -->
+                        <div class="mt-6 overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
+                                        <th class="py-3.5 px-4 font-semibold w-12 text-center">No</th>
+                                        <th class="py-3.5 px-4 font-semibold">Nama Lengkap & Gelar</th>
+                                        <th class="py-3.5 px-4 font-semibold">NIP / NUPTK</th>
+                                        <th class="py-3.5 px-4 font-semibold">Jabatan / Guru Kelas</th>
+                                        <th class="py-3.5 px-4 font-semibold">Pangkat / Golongan</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center w-32">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-guru" class="divide-y divide-slate-200 text-sm">
+                                    <!-- Dirender via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- MENU 3: INPUT SUPERVISI BARU (ATAU EDIT SUPERVISI)        -->
+                <!-- ========================================================= -->
+                <section id="view-form" class="tab-view space-y-6">
+                    <!-- Header Form -->
+                    <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-800 bg-blue-50 px-3 py-1 rounded-full mb-2">
+                                <i class="fa-solid fa-clipboard-list"></i> Menu 3 &bull; Formulir Supervisi Klinis
+                            </span>
+                            <h2 id="form-supervisi-heading" class="font-heading text-2xl font-bold text-slate-900">Input Supervisi Akademik Baru</h2>
+                            <p class="text-sm text-slate-500 mt-1">Isi data pra-observasi, instrumen observasi kelas non-judgmental, serta pasca-observasi. Bagian Bab III otomatis tersintesis.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                            <button type="button" onclick="fillSimulationExample()" class="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Isi Contoh Simulasi
+                            </button>
+                            <button type="button" onclick="resetSupervisiForm()" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition cursor-pointer">
+                                <i class="fa-solid fa-rotate-left"></i> Form Baru
+                            </button>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="sup-id">
+
+                    <!-- BAGIAN A: IDENTITAS PELAKSANAAN & PILIH GURU -->
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-5">
+                        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-blue-900 text-white flex items-center justify-center font-bold text-sm">A</div>
+                            <h3 class="font-heading font-bold text-lg text-slate-900">Identitas Pelaksanaan & Pilih Guru</h3>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="md:col-span-2 bg-blue-50/80 p-4 rounded-xl border border-blue-200">
+                                <label class="block text-sm font-bold text-blue-950 mb-1.5">
+                                    <i class="fa-solid fa-user-check mr-1 text-blue-700"></i> Pilih Guru dari Master Data <span class="text-red-500">*</span>
+                                </label>
+                                <div class="flex flex-col sm:flex-row gap-3">
+                                    <select id="sup-guru-select" onchange="onSelectTeacher()" class="flex-1 rounded-xl border border-blue-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 focus:border-blue-800 outline-none">
+                                        <option value="">-- Pilih Nama Guru yang Disupervisi --</option>
+                                    </select>
+                                    <button type="button" onclick="switchTab('guru')" class="px-4 py-2.5 rounded-xl bg-white border border-blue-300 text-blue-900 hover:bg-blue-100 text-xs font-semibold transition shrink-0 cursor-pointer">
+                                        <i class="fa-solid fa-plus mr-1"></i> Tambah / Edit Guru
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">NIP / NUPTK</label>
+                                <input type="text" id="sup-guru-nip" readonly placeholder="Otomatis terisi..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600 cursor-not-allowed">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Jabatan / Tugas</label>
+                                    <input type="text" id="sup-guru-jabatan" readonly placeholder="Otomatis terisi..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600 cursor-not-allowed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Pangkat / Gol.</label>
+                                    <input type="text" id="sup-guru-pangkat" readonly placeholder="Otomatis terisi..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600 cursor-not-allowed">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">Kelas yang Disupervisi <span class="text-red-500">*</span></label>
+                                <input type="text" id="sup-kelas" oninput="triggerAutoSynthesis()" placeholder="Contoh: Kelas V (Lima)" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">Mata Pelajaran <span class="text-red-500">*</span></label>
+                                <input type="text" id="sup-mapel" oninput="triggerAutoSynthesis()" placeholder="Contoh: Ilmu Pengetahuan Alam dan Sosial (IPAS)" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">Topik / Materi Pembelajaran <span class="text-red-500">*</span></label>
+                                <input type="text" id="sup-topik" oninput="triggerAutoSynthesis()" placeholder="Contoh: Siklus Air dan Pelestarian Sumber Daya Air di Lingkungan Sekitar" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">Hari / Tanggal Supervisi <span class="text-red-500">*</span></label>
+                                <input type="date" id="sup-tanggal" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">Jam ke- / Alokasi Waktu</label>
+                                <input type="text" id="sup-jam" placeholder="Contoh: Jam ke 1-2 (08.00 - 09.10 WIB)" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BAGIAN B: PERTEMUAN PRA-OBSERVASI -->
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-5">
+                        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-sky-700 text-white flex items-center justify-center font-bold text-sm">B</div>
+                            <div>
+                                <h3 class="font-heading font-bold text-lg text-slate-900">Pertemuan Pra-Observasi (Kesimpulan Percakapan)</h3>
+                                <p class="text-xs text-slate-500">Catat kesimpulan dialog awal bersama guru sebelum observasi kelas.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">1. Tujuan Pembelajaran & Alur Memahami-Mengaplikasi-Merefleksi</label>
+                                <textarea id="sup-pra-tujuan" rows="3" placeholder="Ringkasan tujuan pembelajaran mendalam yang hendak dicapai peserta didik..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-700 outline-none"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">2. Strategi / Model Pembelajaran & Media / LKPD</label>
+                                <textarea id="sup-pra-strategi" rows="3" placeholder="Model pembelajaran (misal PBL/IBL), media konkret, LKPD, dan asesmen formatif yang disiapkan..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-700 outline-none"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">3. Fokus Observasi yang Disepakati</label>
+                                <textarea id="sup-pra-fokus" rows="3" placeholder="Keterampilan mengajar spesifik yang disepakati untuk diamati kepala sekolah..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-700 outline-none"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">4. Jadwal Observasi & Pasca-Observasi</label>
+                                <textarea id="sup-pra-jadwal" rows="3" placeholder="Kesepakatan waktu pelaksanaan observasi kelas dan pertemuan refleksi pasca-observasi..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-sky-700 outline-none"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BAGIAN C: PELAKSANAAN OBSERVASI KELAS (INSTRUMEN NON-JUDGMENTAL) -->
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-blue-900 text-white flex items-center justify-center font-bold text-sm">C</div>
+                                <div>
+                                    <h3 class="font-heading font-bold text-lg text-slate-900">Pelaksanaan Observasi Kelas (Instrumen Non-Judgmental)</h3>
+                                    <p class="text-xs text-slate-500">Tanpa skor angka atau peringkat kinerja; fokus mencatat fakta aktivitas guru dan siswa.</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="addObservasiRow()" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-semibold text-xs px-3.5 py-2.5 rounded-xl transition cursor-pointer shrink-0">
+                                <i class="fa-solid fa-plus"></i> Tambah Aspek Pengamatan Kustom
+                            </button>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
+                                        <th class="py-3 px-3 text-center w-12">No</th>
+                                        <th class="py-3 px-4 w-2/5">Aspek Pengamatan Pembelajaran Mendalam</th>
+                                        <th class="py-3 px-3 text-center w-40">Status</th>
+                                        <th class="py-3 px-4">Catatan Fakta Lapangan (Aktivitas Guru & Siswa)</th>
+                                        <th class="py-3 px-2 text-center w-12">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="observasi-tbody" class="divide-y divide-slate-200 text-sm">
+                                    <!-- Dirender via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- BAGIAN D: PERTEMUAN PASCA-OBSERVASI & ANALISIS KUADRAN GURU (GLICKMAN) -->
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-6">
+                        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-sm">D</div>
+                            <div>
+                                <h3 class="font-heading font-bold text-lg text-slate-900">Pertemuan Pasca-Observasi & Analisis Kuadran Guru (Glickman)</h3>
+                                <p class="text-xs text-slate-500">Catat kesimpulan percakapan coaching pasca-observasi dan tentukan level abstraksi serta komitmen guru.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">1. Refleksi & Perasaan Guru Selama Pembelajaran</label>
+                                <textarea id="sup-pasca-refleksi" oninput="triggerAutoSynthesis()" rows="3" placeholder="Bagaimana perasaan dan penilaian diri guru setelah melaksanakan pembelajaran..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-700 outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">2. Hal Positif / Keberhasilan yang Ditemukan</label>
+                                <textarea id="sup-pasca-berhasil" oninput="triggerAutoSynthesis()" rows="3" placeholder="Praktik baik dan keberhasilan siswa yang diapresiasi bersama..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-700 outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">3. Tantangan / Kendala yang Dihadapi Guru</label>
+                                <textarea id="sup-pasca-tantangan" oninput="triggerAutoSynthesis()" rows="3" placeholder="Kesulitan atau hambatan yang dirasakan guru selama proses pembelajaran..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-700 outline-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1.5">4. Ide Perbaikan dari Guru untuk Pertemuan Berikutnya</label>
+                                <textarea id="sup-pasca-ide" oninput="triggerAutoSynthesis()" rows="3" placeholder="Solusi atau ide kreatif yang diusulkan guru sendiri untuk perbaikan..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-700 outline-none"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Pemetaan Kuadran Glickman -->
+                        <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                            <div class="flex items-center gap-2 text-slate-800 font-heading font-bold text-sm">
+                                <i class="fa-solid fa-compass text-blue-800"></i>
+                                <span>Pemetaan Tingkat Daya Abstraksi & Komitmen Guru (Model Glickman)</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Tingkat Daya Abstraksi Guru</label>
+                                    <select id="sup-abstraksi" onchange="updateGlickmanAnalysis(); triggerAutoSynthesis();" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium focus:border-blue-800 outline-none">
+                                        <option value="Tinggi">Tinggi (Mampu melihat masalah dari banyak perspektif & menyusun solusi detail)</option>
+                                        <option value="Sedang">Sedang (Dapat mengidentifikasi masalah & menyusun satu solusi umum)</option>
+                                        <option value="Rendah">Rendah (Bingung mengidentifikasi masalah & belum tahu langkah solusi)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Tingkat Komitmen Guru</label>
+                                    <select id="sup-komitmen" onchange="updateGlickmanAnalysis(); triggerAutoSynthesis();" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium focus:border-blue-800 outline-none">
+                                        <option value="Tinggi">Tinggi (Perhatian tinggi pada siswa & menyediakan waktu/energi untuk perbaikan)</option>
+                                        <option value="Sedang">Sedang (Cukup perhatian pada siswa & perbaikan pembelajaran)</option>
+                                        <option value="Rendah">Rendah (Minim antusiasme & waktu untuk perubahan pembelajaran)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Kotak Hasil Analisis Real-Time -->
+                            <div class="bg-white p-4 rounded-xl border border-blue-200 shadow-2xs space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span id="glickman-quadrant-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900">Kuadran IV: Professionals</span>
+                                    <span id="glickman-approach-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-100 text-blue-900">Pendekatan: Non-Directive (Tak Langsung)</span>
+                                </div>
+                                <p id="glickman-teknik-text" class="text-xs font-semibold text-slate-700 pt-1"></p>
+                                <p id="glickman-desc" class="text-xs text-slate-600 leading-relaxed"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BAGIAN E: SINTESIS OTOMATIS BAB III (KESIMPULAN & TINDAK LANJUT) -->
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border-2 border-blue-200 space-y-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center font-bold text-sm">E</div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="font-heading font-bold text-lg text-slate-900">Sintesis Otomatis BAB III (Kesimpulan & Tindak Lanjut)</h3>
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-100 text-blue-900">Auto-Sync Real-Time</span>
+                                    </div>
+                                    <p class="text-xs text-slate-500">Terisi otomatis dari Bagian C & Bagian D. Jika Anda mengedit manual, klik "Sinkronkan Otomatis" untuk mengembalikan analisis otomatis.</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="syncAllBab3()" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 font-semibold text-xs px-3.5 py-2.5 rounded-xl transition cursor-pointer shrink-0">
+                                <i class="fa-solid fa-arrows-rotate"></i> Sinkronkan Semua Bab III
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <!-- 1. Kekuatan Guru -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-sm font-semibold text-slate-800">1. Kekuatan Guru</label>
+                                    <button type="button" onclick="resetSingleFieldAuto('kekuatan')" class="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-solid fa-rotate"></i> Sinkronkan Otomatis
+                                    </button>
+                                </div>
+                                <textarea id="sup-kekuatan" oninput="markManualEdited('kekuatan')" rows="4" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-800 outline-none leading-relaxed"></textarea>
+                            </div>
+
+                            <!-- 2. Area yang Perlu Ditingkatkan -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-sm font-semibold text-slate-800">2. Area yang Perlu Ditingkatkan</label>
+                                    <button type="button" onclick="resetSingleFieldAuto('peningkatan')" class="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-solid fa-rotate"></i> Sinkronkan Otomatis
+                                    </button>
+                                </div>
+                                <textarea id="sup-peningkatan" oninput="markManualEdited('peningkatan')" rows="4" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-800 outline-none leading-relaxed"></textarea>
+                            </div>
+
+                            <!-- 3. Kesimpulan Umum Supervisi -->
+                            <div class="md:col-span-2">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-sm font-semibold text-slate-800">3. Kesimpulan Umum Supervisi</label>
+                                    <button type="button" onclick="resetSingleFieldAuto('kesimpulan')" class="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-solid fa-rotate"></i> Sinkronkan Otomatis
+                                    </button>
+                                </div>
+                                <textarea id="sup-kesimpulan" oninput="markManualEdited('kesimpulan')" rows="3" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-800 outline-none leading-relaxed"></textarea>
+                            </div>
+
+                            <!-- 4. Aktivitas & Sumber Daya Tindak Lanjut -->
+                            <div class="md:col-span-2">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-sm font-semibold text-slate-800">4. Aktivitas & Sumber Daya Tindak Lanjut</label>
+                                    <button type="button" onclick="resetSingleFieldAuto('rtlAktivitas')" class="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer">
+                                        <i class="fa-solid fa-rotate"></i> Sinkronkan Otomatis
+                                    </button>
+                                </div>
+                                <textarea id="sup-rtl-aktivitas" oninput="markManualEdited('rtlAktivitas')" rows="4" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-blue-800 outline-none leading-relaxed"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Dukungan / Sumber Daya Sekolah</label>
+                                <input type="text" id="sup-rtl-sumber" value="Forum KKG Mini Sekolah, Referensi Perangkat Ajar Pembelajaran Mendalam & Media Kelas" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Target Waktu Pelaksanaan Tindak Lanjut</label>
+                                <input type="text" id="sup-rtl-waktu" value="Pertemuan pembelajaran pekan berikutnya & Pendampingan KKG Sekolah" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Tombol Utama Generate -->
+                        <div class="pt-6 border-t border-slate-200 flex flex-col sm:flex-row justify-end gap-3">
+                            <button type="button" onclick="generateAndPreviewReport()" class="inline-flex items-center justify-center gap-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm px-7 py-4 rounded-xl shadow-md transition cursor-pointer">
+                                <i class="fa-solid fa-file-lines text-base"></i>
+                                <span>Generate & Pratinjau Laporan Resmi</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- MENU 4: PRATINJAU & CETAK LAPORAN                         -->
+                <!-- ========================================================= -->
+                <section id="view-laporan" class="tab-view hidden space-y-5">
+                    <!-- Toolbar Aksi Atas (Tidak Ikut Tercetak) -->
+                    <div class="bg-blue-950 text-white rounded-2xl p-4 sm:p-5 shadow-lg space-y-3 no-print">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-900 pb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-blue-800 text-cyan-300 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-file-contract text-lg"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-heading font-bold text-base">Pratinjau Dokumen Laporan Resmi A4</h3>
+                                    <p class="text-xs text-blue-200">Periksa isi laporan, sunting teks langsung bila perlu, lalu simpan ke riwayat atau cetak PDF/Word.</p>
+                                </div>
+                            </div>
+                            <!-- Badge Indikator Status Arsip -->
+                            <div id="archive-status-badge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40 self-start sm:self-center">
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                <span>Belum Disimpan ke Riwayat</span>
+                            </div>
+                        </div>
+
+                        <!-- Tombol-Tombol Aksi Utama -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="saveCurrentReportToHistory(false)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span id="btn-save-history-label">Simpan ke Riwayat</span>
+                            </button>
+
+                            <button type="button" id="btn-save-as-new" onclick="saveCurrentReportToHistory(true)" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-teal-800 hover:bg-teal-700 text-teal-100 border border-teal-600 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-copy"></i> Simpan Salinan Baru
+                            </button>
+
+                            <button type="button" onclick="editCurrentReportInForm()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-blue-100 border border-blue-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-pen-to-square text-amber-400"></i> Edit Data Form
+                            </button>
+
+                            <button type="button" id="btn-toggle-direct-edit" onclick="toggleDirectEdit()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-900 hover:bg-sky-800 text-sky-100 border border-sky-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-i-cursor"></i> <span>Edit Teks Langsung</span>
+                            </button>
+
+                            <div class="flex-1 hidden sm:block"></div>
+
+                            <button type="button" onclick="downloadWord()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+                                <i class="fa-solid fa-file-word"></i> Unduh Word (.doc)
+                            </button>
+
+                            <button type="button" onclick="printReport()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-blue-950 font-bold text-xs sm:text-sm shadow-md transition cursor-pointer">
+                                <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Banner Saat Mode Edit Langsung Aktif -->
+                    <div id="direct-edit-banner" class="hidden bg-sky-50 border border-sky-300 text-sky-950 px-4 py-3 rounded-xl text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-pen-nib text-sky-700 text-base"></i>
+                            <span><strong>Mode Edit Teks Langsung Aktif:</strong> Klik pada teks mana pun di kertas laporan di bawah untuk mengedit kalimat secara langsung. Jangan lupa klik <strong>Simpan ke Riwayat</strong> setelah selesai menyunting.</span>
+                        </div>
+                        <button type="button" onclick="toggleDirectEdit()" class="px-3.5 py-1.5 rounded-lg bg-sky-800 text-white text-xs font-bold hover:bg-sky-700 shrink-0 cursor-pointer">
+                            Selesai Edit
+                        </button>
+                    </div>
+
+                    <!-- Kertas Dokumen Laporan A4 -->
+                    <div id="print-area" class="paper-sheet bg-white rounded-2xl shadow-md border border-slate-200 p-8 sm:p-12 lg:p-16 max-w-4xl mx-auto">
+                        <!-- Konten Laporan Dirender di Sini -->
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- MENU 5: RIWAYAT SUPERVISI                                 -->
+                <!-- ========================================================= -->
+                <section id="view-riwayat" class="tab-view hidden space-y-6">
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-800 bg-blue-50 px-3 py-1 rounded-full mb-2">
+                                    <i class="fa-solid fa-box-archive"></i> Menu 5 &bull; Arsip Laporan Sekolah
+                                </span>
+                                <h2 class="font-heading text-2xl font-bold text-slate-900">Riwayat Laporan Supervisi Akademik</h2>
+                                <p class="text-sm text-slate-500 mt-1">
+                                    Total <strong id="riwayat-total-text" class="text-blue-900">0 arsip laporan</strong> tersimpan di perangkat ini. Anda dapat melihat, mengedit, atau mencetaknya kembali kapan saja.
+                                </p>
+                            </div>
+                            <button type="button" onclick="resetSupervisiForm(); switchTab('form');" class="inline-flex items-center justify-center gap-2 bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition cursor-pointer shrink-0">
+                                <i class="fa-solid fa-plus"></i> Buat Supervisi Baru
+                            </button>
+                        </div>
+
+                        <!-- Kolom Pencarian / Filter -->
+                        <div class="mt-5">
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="riwayat-search" oninput="renderRiwayatList()" placeholder="Cari berdasarkan nama guru, kelas, mata pelajaran, atau topik pembelajaran..." class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white pl-10 pr-4 py-3 text-sm focus:border-blue-800 outline-none transition">
+                            </div>
+                        </div>
+
+                        <!-- Daftar Kartu Riwayat -->
+                        <div id="riwayat-list-container" class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Dirender via JS -->
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Footer Utama Aplikasi -->
+            <footer class="mt-10 pt-4 border-t border-slate-200/90 text-center text-xs text-slate-500 no-print">
+                <p>
+                    <strong>SILAPAK</strong> (Sistem Laporan Supervisi Akademik) &bull;
+                    <strong class="text-slate-700">Developer: Syahrani Awank, SD Negeri Teratau</strong>
+                </p>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. KONSTANTA, LOGO DEFAULT & IDENTITAS SD NEGERI TERATAU
+        // =========================================================================
+        const STORAGE_KEYS = {
+            PROFIL: 'silapak_sd_teratau_profil_v4',
+            GURU: 'silapak_sd_teratau_guru_v4',
+            RIWAYAT: 'silapak_sd_teratau_riwayat_v4'
+        };
+
+        // Logo Default SVG Emblem Pendidikan Rapi
+        const DEFAULT_LOGO_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+                <defs>
+                    <linearGradient id="bgShield" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#1e3a8a"/>
+                        <stop offset="100%" stop-color="#0f172a"/>
+                    </linearGradient>
+                </defs>
+                <path d="M60 6 L108 24 L108 62 C108 90 86 108 60 116 C34 108 12 90 12 62 L12 24 Z" fill="url(#bgShield)" stroke="#eab308" stroke-width="4"/>
+                <circle cx="60" cy="56" r="28" fill="#ffffff" fill-opacity="0.12"/>
+                <path d="M35 68 L60 56 L85 68 L85 74 L60 62 L35 74 Z" fill="#facc15"/>
+                <path d="M60 30 L88 43 L60 56 L32 43 Z" fill="#ffffff"/>
+                <rect x="58" y="56" width="4" height="26" fill="#facc15"/>
+                <text x="60" y="96" font-family="Arial, sans-serif" font-size="10.5" font-weight="bold" fill="#ffffff" text-anchor="middle">PENDIDIKAN</text>
+            </svg>
+        `);
+
+        const DEFAULT_PROFIL = {
+            sekolah: 'SD Negeri Teratau',
+            npsn: '30302990',
+            dinas: 'PEMERINTAH KABUPATEN TABALONG\nDINAS PENDIDIKAN DAN KEBUDAYAAN',
+            alamat: 'Simpung Layung, Kab. Tabalong, Kalimantan Selatan',
+            kabupaten: 'Kab. Tabalong, Kalimantan Selatan',
+            kepsek: 'Syahrani, S.Pd',
+            nipKepsek: '19820621 201503 1 002',
+            tahunAjaran: '2026/2027',
+            semester: 'Ganjil (I)',
+            tempatTtd: 'Simpung Layung',
+            logo: DEFAULT_LOGO_SVG
+        };
+
+        const DEFAULT_GURU = [
+            {
+                id: 'g-1',
+                nama: 'Siti Rahmah, S.Pd.SD.',
+                nip: '19860514 201001 2 012',
+                jabatan: 'Guru Kelas V',
+                pangkat: 'Penata / III.c'
+            },
+            {
+                id: 'g-2',
+                nama: 'Ahmad Fauzi, S.Pd.',
+                nip: '19900821 201903 1 005',
+                jabatan: 'Guru Kelas IV',
+                pangkat: 'Penata Muda Tk. I / III.b'
+            }
+        ];
+
+        const DEFAULT_OBSERVASI_ASPEK = [
+            {
+                aspek: 'Menciptakan suasana belajar berkesadaran, bermakna, menggembirakan',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Memfasilitasi pengalaman belajar Memahami',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Memfasilitasi pengalaman belajar Mengaplikasi',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Memfasilitasi pengalaman belajar Merefleksi',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Penggunaan teknik bertanya pemantik, diagnostik, dan reflektif',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Pengelolaan diskusi kelompok & kolaborasi siswa',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Pemanfaatan media ajar & LKPD',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            },
+            {
+                aspek: 'Penanganan/diferensiasi siswa dengan kebutuhan belajar berbeda',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: false
+            }
+        ];
+
+        let state = {
+            profil: { ...DEFAULT_PROFIL },
+            guruList: [],
+            riwayatList: [],
+            currentObservasiItems: [],
+            currentReportData: null,
+            isDirectEditMode: false,
+            manualEdited: {
+                kekuatan: false,
+                peningkatan: false,
+                kesimpulan: false,
+                rtlAktivitas: false
+            }
+        };
+
+        // =========================================================================
+        // 2. UTILITAS NOTIFIKASI & MODAL KONFIRMASI
+        // =========================================================================
+        function showToast(message, type = 'success') {
+            try {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+
+                const toast = document.createElement('div');
+                const styles = {
+                    success: 'bg-emerald-900 text-white border-emerald-700',
+                    error: 'bg-red-900 text-white border-red-700',
+                    info: 'bg-blue-950 text-white border-blue-800',
+                    warning: 'bg-amber-900 text-white border-amber-700'
+                };
+                const icons = {
+                    success: 'fa-circle-check text-emerald-400',
+                    error: 'fa-circle-exclamation text-red-400',
+                    info: 'fa-circle-info text-cyan-400',
+                    warning: 'fa-triangle-exclamation text-amber-400'
+                };
+
+                toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 max-w-md ${styles[type] || styles.info}`;
+                toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span>${escapeHtml(message)}</span>`;
+
+                container.appendChild(toast);
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-2', 'opacity-0');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => {
+                        if (toast.parentNode) toast.remove();
+                    }, 300);
+                }, 3600);
+            } catch (err) {
+                console.error('Toast error:', err);
+            }
+        }
+
+        function showConfirm(title, message, onConfirmCallback) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-title');
+            const msgEl = document.getElementById('confirm-message');
+            const btnOk = document.getElementById('confirm-ok');
+            const btnCancel = document.getElementById('confirm-cancel');
+
+            if (!modal || !btnOk || !btnCancel) return;
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                btnOk.onclick = null;
+                btnCancel.onclick = null;
+            };
+
+            btnCancel.onclick = cleanup;
+            btnOk.onclick = () => {
+                cleanup();
+                if (typeof onConfirmCallback === 'function') {
+                    onConfirmCallback();
+                }
+            };
+        }
+
+        function safeSaveLocalStorage(key, valueObj) {
+            try {
+                localStorage.setItem(key, JSON.stringify(valueObj));
+                return true;
+            } catch (e) {
+                console.error('localStorage error:', e);
+                showToast('Penyimpanan browser penuh! Coba gunakan gambar logo yang lebih ringan.', 'error');
+                return false;
+            }
+        }
+
+        // =========================================================================
+        // 3. NAVIGASI TAB & SIDEBAR RESPONSIF
+        // =========================================================================
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            if (!sidebar || !backdrop) return;
+
+            const isClosed = sidebar.classList.contains('-translate-x-full');
+            if (isClosed) {
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(sec => sec.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-800', 'text-white', 'shadow-sm');
+                btn.classList.add('text-blue-100', 'hover:bg-blue-900', 'hover:text-white');
+            });
+
+            const targetView = document.getElementById(`view-${tabName}`);
+            if (targetView) targetView.classList.remove('hidden');
+
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-blue-100', 'hover:bg-blue-900');
+                activeBtn.classList.add('bg-blue-800', 'text-white', 'shadow-sm');
+            }
+
+            if (tabName === 'beranda') {
+                renderDashboard();
+            }
+
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar && !sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleMobileSidebar();
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openPreviewTab() {
+            // Jika form valid, perbarui data pratinjau; jika tidak, buka laporan terakhir yang ada
+            const formData = collectFormData(true);
+            if (formData) {
+                // Pertahankan customEditedHtml hanya jika ID sama dan sudah pernah diedit langsung
+                if (state.currentReportData && state.currentReportData.id === formData.id && state.currentReportData.customEditedHtml) {
+                    formData.customEditedHtml = state.currentReportData.customEditedHtml;
+                }
+                state.currentReportData = formData;
+                renderLaporanDocument(formData);
+                updateArchiveStatusUI(formData.id);
+                switchTab('laporan');
+            } else if (state.currentReportData) {
+                renderLaporanDocument(state.currentReportData);
+                updateArchiveStatusUI(state.currentReportData.id);
+                switchTab('laporan');
+            } else {
+                showToast('Lengkapi identitas Guru, Mata Pelajaran, dan Topik terlebih dahulu atau klik "Isi Contoh Simulasi".', 'warning');
+                switchTab('form');
+            }
+        }
+
+        // =========================================================================
+        // 4. MENU 1: PROFIL SEKOLAH & UPLOAD LOGO (KOMPRESI CANVAS 220x220px)
+        // =========================================================================
+        function loadProfil() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEYS.PROFIL);
+                state.profil = saved ? { ...DEFAULT_PROFIL, ...JSON.parse(saved) } : { ...DEFAULT_PROFIL };
+            } catch (e) {
+                state.profil = { ...DEFAULT_PROFIL };
+            }
+
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val || '';
+            };
+
+            setVal('prof-sekolah', state.profil.sekolah);
+            setVal('prof-npsn', state.profil.npsn);
+            setVal('prof-dinas', state.profil.dinas);
+            setVal('prof-alamat', state.profil.alamat);
+            setVal('prof-kabupaten', state.profil.kabupaten);
+            setVal('prof-kepsek', state.profil.kepsek);
+            setVal('prof-nip-kepsek', state.profil.nipKepsek);
+            setVal('prof-ta', state.profil.tahunAjaran);
+            setVal('prof-semester', state.profil.semester || 'Ganjil (I)');
+            setVal('prof-tempat-ttd', state.profil.tempatTtd || 'Simpung Layung');
+
+            updateLogoPreviewUI();
+            renderLiveKopPreview();
+            updateSidebarProfil();
+        }
+
+        function updateLogoPreviewUI() {
+            const imgEl = document.getElementById('logo-preview-img');
+            if (!imgEl) return;
+
+            if (state.profil.logo) {
+                imgEl.src = state.profil.logo;
+                imgEl.classList.remove('hidden');
+            } else {
+                imgEl.src = '';
+                imgEl.classList.add('hidden');
+            }
+        }
+
+        function renderLiveKopPreview() {
+            const container = document.getElementById('live-kop-preview');
+            if (!container) return;
+
+            const getVal = (id, fb) => {
+                const el = document.getElementById(id);
+                return el ? el.value.trim() : fb;
+            };
+
+            const sekolah = getVal('prof-sekolah', state.profil.sekolah) || 'SD Negeri Teratau';
+            const npsn = getVal('prof-npsn', state.profil.npsn);
+            const dinas = getVal('prof-dinas', state.profil.dinas);
+            const alamat = getVal('prof-alamat', state.profil.alamat);
+
+            const dinasHtml = (dinas || '').split('\n').map(line => `<div class="font-bold uppercase text-xs sm:text-sm">${escapeHtml(line)}</div>`).join('');
+            const logoHtml = state.profil.logo ? `<img src="${state.profil.logo}" alt="Logo" class="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0">` : '';
+
+            container.innerHTML = `
+                ${logoHtml}
+                <div class="text-center flex-1">
+                    ${dinasHtml}
+                    <div class="text-base sm:text-lg font-extrabold uppercase tracking-wider">${escapeHtml(sekolah)}</div>
+                    <div class="text-[11px] sm:text-xs">${npsn ? `NPSN: ${escapeHtml(npsn)} &bull; ` : ''}${escapeHtml(alamat)}</div>
+                </div>
+            `;
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target && event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Harap pilih file gambar (PNG, JPG, WEBP, atau SVG).', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    try {
+                        // Kompresi otomatis menggunakan Canvas maks 220x220px
+                        const maxSize = 220;
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > maxSize || height > maxSize) {
+                            if (width > height) {
+                                height = Math.round((height * maxSize) / width);
+                                width = maxSize;
+                            } else {
+                                width = Math.round((width * maxSize) / height);
+                                height = maxSize;
+                            }
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.clearRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        state.profil.logo = canvas.toDataURL('image/png', 0.85);
+                        updateLogoPreviewUI();
+                        renderLiveKopPreview();
+                        saveSchoolProfile(true);
+                        showToast('Logo kop surat berhasil diunggah & dikompresi!');
+                    } catch (err) {
+                        console.error('Canvas compression error:', err);
+                        showToast('Gagal memproses gambar logo.', 'error');
+                    }
+                };
+                img.onerror = function() {
+                    showToast('File gambar tidak valid atau rusak.', 'error');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function useDefaultLogo() {
+            state.profil.logo = DEFAULT_LOGO_SVG;
+            updateLogoPreviewUI();
+            renderLiveKopPreview();
+            saveSchoolProfile(true);
+            showToast('Logo default berhasil diterapkan.');
+        }
+
+        function removeLogo() {
+            state.profil.logo = '';
+            updateLogoPreviewUI();
+            renderLiveKopPreview();
+            saveSchoolProfile(true);
+            showToast('Logo kop surat dihapus.', 'info');
+        }
+
+        function saveSchoolProfile(silent = false) {
+            const getVal = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value.trim() : '';
+            };
+
+            state.profil = {
+                ...state.profil,
+                sekolah: getVal('prof-sekolah') || DEFAULT_PROFIL.sekolah,
+                npsn: getVal('prof-npsn'),
+                dinas: getVal('prof-dinas'),
+                alamat: getVal('prof-alamat'),
+                kabupaten: getVal('prof-kabupaten'),
+                kepsek: getVal('prof-kepsek') || DEFAULT_PROFIL.kepsek,
+                nipKepsek: getVal('prof-nip-kepsek'),
+                tahunAjaran: getVal('prof-ta'),
+                semester: getVal('prof-semester') || 'Ganjil (I)',
+                tempatTtd: getVal('prof-tempat-ttd') || 'Simpung Layung'
+            };
+
+            if (safeSaveLocalStorage(STORAGE_KEYS.PROFIL, state.profil)) {
+                updateSidebarProfil();
+                renderLiveKopPreview();
+                if (!silent) {
+                    showToast('Profil Sekolah & Kop Surat berhasil disimpan!');
+                }
+            }
+        }
+
+        function updateSidebarProfil() {
+            const sName = document.getElementById('sidebar-school-name');
+            const kName = document.getElementById('sidebar-kepsek-name');
+            if (sName) sName.textContent = state.profil.sekolah;
+            if (kName) kName.textContent = 'Kepsek: ' + state.profil.kepsek;
+            const dSchool = document.getElementById('dash-school-name');
+            const dKepsek = document.getElementById('dash-kepsek-name');
+            if (dSchool) dSchool.textContent = state.profil.sekolah;
+            if (dKepsek) dKepsek.textContent = state.profil.kepsek;
+        }
+
+        // =========================================================================
+        // 4B. MENU 1: BERANDA (DASHBOARD STATISTIK REAL-TIME)
+        // =========================================================================
+        function renderDashboard() {
+            const totalGuru = state.guruList.length;
+            const totalLaporan = state.riwayatList.length;
+
+            // Identifikasi guru unik yang sudah disupervisi berdasarkan riwayat
+            const supervisedIds = new Set(state.riwayatList.map(r => r.guru ? r.guru.id : null).filter(Boolean));
+            const supervisedNames = new Set(state.riwayatList.map(r => r.guru ? r.guru.nama.toLowerCase() : null).filter(Boolean));
+
+            const sudahGuruList = state.guruList.filter(g => supervisedIds.has(g.id) || supervisedNames.has(g.nama.toLowerCase()));
+            const belumGuruList = state.guruList.filter(g => !supervisedIds.has(g.id) && !supervisedNames.has(g.nama.toLowerCase()));
+
+            const sudahCount = sudahGuruList.length;
+            const belumCount = belumGuruList.length;
+            const sudahPct = totalGuru > 0 ? Math.round((sudahCount / totalGuru) * 100) : 0;
+            const belumPct = totalGuru > 0 ? 100 - sudahPct : 0;
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setText('dash-total-guru', totalGuru);
+            setText('dash-sudah-count', sudahCount);
+            setText('dash-sudah-pct', `${sudahPct}%`);
+            setText('dash-belum-count', belumCount);
+            setText('dash-belum-pct', `${belumPct}%`);
+            setText('dash-total-laporan', totalLaporan);
+            setText('dash-progress-summary', `${sudahCount} dari ${totalGuru} Guru (${sudahPct}%)`);
+            setText('dash-legend-sudah', `${sudahPct}%`);
+            setText('dash-legend-belum', `${belumPct}%`);
+
+            const barSudah = document.getElementById('dash-bar-sudah');
+            const barBelum = document.getElementById('dash-bar-belum');
+            if (barSudah) {
+                barSudah.style.width = `${sudahPct}%`;
+                barSudah.textContent = sudahPct >= 12 ? `${sudahPct}%` : '';
+            }
+            if (barBelum) {
+                barBelum.style.width = `${belumPct}%`;
+                barBelum.textContent = belumPct >= 12 ? `${belumPct}%` : '';
+            }
+
+            // Render Daftar Guru Belum Disupervisi
+            const belumContainer = document.getElementById('dash-belum-list');
+            if (belumContainer) {
+                if (totalGuru === 0) {
+                    belumContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Belum ada data guru. Tambahkan terlebih dahulu di Menu Data Guru.</p>`;
+                } else if (belumGuruList.length === 0) {
+                    belumContainer.innerHTML = `
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center">
+                            <i class="fa-solid fa-circle-check text-emerald-600 text-2xl mb-1.5 block"></i>
+                            <p class="text-sm font-bold text-emerald-900">Luar Biasa! Semua Guru Sudah Disupervisi</p>
+                            <p class="text-xs text-emerald-700 mt-0.5">100% guru aktif telah memiliki arsip laporan supervisi.</p>
+                        </div>`;
+                } else {
+                    belumContainer.innerHTML = belumGuruList.map(g => `
+                        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 hover:bg-amber-50/60 border border-slate-200 transition">
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(g.nama)}</p>
+                                <p class="text-xs text-slate-500 truncate">${escapeHtml(g.jabatan)} &bull; NIP: ${escapeHtml(g.nip || '-')}</p>
+                            </div>
+                            <button type="button" onclick="quickSupervisiTeacher('${g.id}')" class="inline-flex items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0">
+                                <i class="fa-solid fa-play"></i> Supervisi
+                            </button>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            // Render Distribusi Kuadran Glickman
+            const kuadranContainer = document.getElementById('dash-kuadran-list');
+            if (kuadranContainer) {
+                const counts = {
+                    'Kuadran IV: Professionals': { count: 0, color: 'bg-emerald-600', badge: 'bg-emerald-100 text-emerald-900' },
+                    'Kuadran III: Analytical Observers': { count: 0, color: 'bg-blue-600', badge: 'bg-blue-100 text-blue-900' },
+                    'Kuadran II: Unfocused Workers': { count: 0, color: 'bg-amber-500', badge: 'bg-amber-100 text-amber-900' },
+                    'Kuadran I: Teacher Dropouts': { count: 0, color: 'bg-rose-600', badge: 'bg-rose-100 text-rose-900' }
+                };
+
+                state.riwayatList.forEach(item => {
+                    const q = item.glickman && item.glickman.kuadran ? item.glickman.kuadran : '';
+                    if (counts[q]) {
+                        counts[q].count++;
+                    }
+                });
+
+                kuadranContainer.innerHTML = Object.keys(counts).map(label => {
+                    const info = counts[label];
+                    const pct = totalLaporan > 0 ? Math.round((info.count / totalLaporan) * 100) : 0;
+                    return `
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-700">${escapeHtml(label)}</span>
+                                <span class="font-bold px-2 py-0.5 rounded-md ${info.badge}">${info.count} laporan (${pct}%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${info.color} rounded-full transition-all duration-500" style="width: ${pct}%;"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Render Aktivitas Supervisi Terbaru
+            const recentContainer = document.getElementById('dash-recent-list');
+            if (recentContainer) {
+                if (state.riwayatList.length === 0) {
+                    recentContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Belum ada aktivitas supervisi yang tersimpan di riwayat.</p>`;
+                } else {
+                    recentContainer.innerHTML = state.riwayatList.slice(0, 5).map(item => `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-blue-300 transition">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-sm font-bold text-slate-900">${escapeHtml(item.guru.nama)}</p>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${item.glickman.badgeColor}">${escapeHtml(item.glickman.kuadran)}</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5 truncate">${escapeHtml(item.kelas)} &bull; ${escapeHtml(item.mapel)} &bull; Topik: ${escapeHtml(item.topik)}</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-xs text-slate-500 font-medium">${formatTanggalIndo(item.tanggal)}</span>
+                                <button type="button" onclick="viewRiwayatItem('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold cursor-pointer">
+                                    Lihat
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        function quickSupervisiTeacher(guruId) {
+            resetSupervisiForm();
+            switchTab('form');
+            const select = document.getElementById('sup-guru-select');
+            if (select) {
+                select.value = guruId;
+                onSelectTeacher();
+                showToast('Guru dipilih otomatis. Silakan lengkapi Mata Pelajaran & Topik.', 'info');
+            }
+        }
+
+        // =========================================================================
+        // 5. MENU 3: MASTER DATA GURU (CRUD LENGKAP)
+        // =========================================================================
+        function loadGuru() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEYS.GURU);
+                state.guruList = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_GURU));
+                if (!Array.isArray(state.guruList) || state.guruList.length === 0) {
+                    state.guruList = JSON.parse(JSON.stringify(DEFAULT_GURU));
+                }
+            } catch (e) {
+                state.guruList = JSON.parse(JSON.stringify(DEFAULT_GURU));
+            }
+            renderGuruTable();
+            populateGuruDropdown();
+        }
+
+        function renderGuruTable() {
+            const tbody = document.getElementById('tbody-guru');
+            const badge = document.getElementById('badge-guru-count');
+            if (badge) badge.textContent = state.guruList.length;
+            if (!tbody) return;
+
+            if (state.guruList.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-500 text-sm">
+                            Belum ada data guru tersimpan. Silakan tambahkan data guru melalui formulir di atas.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = state.guruList.map((g, idx) => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 text-center font-semibold text-slate-500">${idx + 1}</td>
+                    <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(g.nama)}</td>
+                    <td class="py-3 px-4 text-slate-600 font-mono text-xs">${escapeHtml(g.nip || '-')}</td>
+                    <td class="py-3 px-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-100">
+                            ${escapeHtml(g.jabatan)}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-slate-600 text-xs">${escapeHtml(g.pangkat || '-')}</td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="editGuru('${g.id}')" title="Edit Guru" class="p-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition cursor-pointer">
+                                <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                            <button type="button" onclick="deleteGuru('${g.id}')" title="Hapus Guru" class="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition cursor-pointer">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function populateGuruDropdown() {
+            const select = document.getElementById('sup-guru-select');
+            if (!select) return;
+
+            const currentVal = select.value;
+            select.innerHTML = `<option value="">-- Pilih Nama Guru yang Disupervisi --</option>` +
+                state.guruList.map(g => `<option value="${g.id}">${escapeHtml(g.nama)} — ${escapeHtml(g.jabatan)}</option>`).join('');
+
+            if (currentVal && state.guruList.some(g => g.id === currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function saveTeacher() {
+            const getVal = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value.trim() : '';
+            };
+
+            const id = getVal('guru-id');
+            const nama = getVal('guru-nama');
+            const nip = getVal('guru-nip');
+            const jabatan = getVal('guru-jabatan');
+            const pangkat = getVal('guru-pangkat');
+
+            if (!nama || !jabatan) {
+                showToast('Nama Lengkap dan Jabatan/Guru Kelas wajib diisi!', 'error');
+                return;
+            }
+
+            if (id) {
+                const idx = state.guruList.findIndex(g => g.id === id);
+                if (idx !== -1) {
+                    state.guruList[idx] = { id, nama, nip, jabatan, pangkat };
+                    showToast('Data guru berhasil diperbarui!');
+                }
+            } else {
+                const newTeacher = {
+                    id: 'g-' + Date.now(),
+                    nama,
+                    nip,
+                    jabatan,
+                    pangkat
+                };
+                state.guruList.push(newTeacher);
+                showToast('Data guru baru berhasil ditambahkan!');
+            }
+
+            safeSaveLocalStorage(STORAGE_KEYS.GURU, state.guruList);
+            renderGuruTable();
+            populateGuruDropdown();
+            renderDashboard();
+            resetFormGuru();
+        }
+
+        function editGuru(id) {
+            const guru = state.guruList.find(g => g.id === id);
+            if (!guru) return;
+
+            const setVal = (elId, val) => {
+                const el = document.getElementById(elId);
+                if (el) el.value = val || '';
+            };
+
+            setVal('guru-id', guru.id);
+            setVal('guru-nama', guru.nama);
+            setVal('guru-nip', guru.nip);
+            setVal('guru-jabatan', guru.jabatan);
+            setVal('guru-pangkat', guru.pangkat);
+
+            const titleEl = document.getElementById('form-guru-title');
+            const btnCancel = document.getElementById('btn-cancel-edit-guru');
+            const btnSubmit = document.getElementById('btn-submit-guru');
+
+            if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-user-pen text-amber-600"></i> Edit Data Guru`;
+            if (btnCancel) btnCancel.classList.remove('hidden');
+            if (btnSubmit) btnSubmit.innerHTML = `<i class="fa-solid fa-check"></i> Simpan Perubahan`;
+
+            const formEl = document.getElementById('form-guru');
+            if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function deleteGuru(id) {
+            const guru = state.guruList.find(g => g.id === id);
+            if (!guru) return;
+
+            showConfirm(
+                'Hapus Data Guru?',
+                `Apakah Anda yakin ingin menghapus "${guru.nama}" dari Master Data Guru?`,
+                () => {
+                    state.guruList = state.guruList.filter(g => g.id !== id);
+                    safeSaveLocalStorage(STORAGE_KEYS.GURU, state.guruList);
+                    renderGuruTable();
+                    populateGuruDropdown();
+                    renderDashboard();
+                    showToast('Data guru berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        function resetFormGuru() {
+            const form = document.getElementById('form-guru');
+            if (form) form.reset();
+            const idEl = document.getElementById('guru-id');
+            if (idEl) idEl.value = '';
+
+            const titleEl = document.getElementById('form-guru-title');
+            const btnCancel = document.getElementById('btn-cancel-edit-guru');
+            const btnSubmit = document.getElementById('btn-submit-guru');
+
+            if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-user-plus text-blue-800"></i> Tambah Data Guru`;
+            if (btnCancel) btnCancel.classList.add('hidden');
+            if (btnSubmit) btnSubmit.innerHTML = `<i class="fa-solid fa-plus"></i> Simpan Data Guru`;
+        }
+
+        function onSelectTeacher() {
+            const select = document.getElementById('sup-guru-select');
+            const nipEl = document.getElementById('sup-guru-nip');
+            const jabEl = document.getElementById('sup-guru-jabatan');
+            const pangEl = document.getElementById('sup-guru-pangkat');
+            const kelasEl = document.getElementById('sup-kelas');
+
+            if (!select || !nipEl || !jabEl || !pangEl) return;
+
+            const guru = state.guruList.find(g => g.id === select.value);
+            if (guru) {
+                nipEl.value = guru.nip || '-';
+                jabEl.value = guru.jabatan || '-';
+                pangEl.value = guru.pangkat || '-';
+                if (kelasEl && !kelasEl.value.trim() && guru.jabatan.toLowerCase().includes('kelas')) {
+                    kelasEl.value = guru.jabatan.replace(/guru\s+/i, '');
+                }
+            } else {
+                nipEl.value = '';
+                jabEl.value = '';
+                pangEl.value = '';
+            }
+            triggerAutoSynthesis();
+        }
+
+        // =========================================================================
+        // 5B. IMPOR & UNDUH TEMPLATE EXCEL (SHEETJS / XLSX)
+        // =========================================================================
+        function downloadExcelTemplate() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Library SheetJS belum termuat. Periksa koneksi internet Anda.', 'error');
+                return;
+            }
+            try {
+                const templateData = [
+                    {
+                        'Nama Lengkap': 'Contoh: Budi Santoso, S.Pd.',
+                        'NIP': '19850101 201001 1 001',
+                        'Kelas/Jabatan': 'Guru Kelas VI',
+                        'Pangkat/Golongan': 'Penata / III.c'
+                    },
+                    {
+                        'Nama Lengkap': 'Contoh: Nurul Hidayah, S.Pd.SD.',
+                        'NIP': '19920315 201903 2 008',
+                        'Kelas/Jabatan': 'Guru Kelas I',
+                        'Pangkat/Golongan': 'Penata Muda Tk. I / III.b'
+                    }
+                ];
+
+                const ws = XLSX.utils.json_to_sheet(templateData);
+                ws['!cols'] = [
+                    { wch: 32 },
+                    { wch: 24 },
+                    { wch: 20 },
+                    { wch: 24 }
+                ];
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Template Data Guru');
+                XLSX.writeFile(wb, 'Template_Data_Guru_SILAPAK.xlsx');
+                showToast('Template Excel (.xlsx) berhasil diunduh!', 'success');
+            } catch (err) {
+                console.error('Template Excel error:', err);
+                showToast('Gagal membuat template Excel.', 'error');
+            }
+        }
+
+        function handleExcelImport(event) {
+            const file = event.target && event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Library SheetJS belum termuat. Periksa koneksi internet Anda.', 'error');
+                event.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                    if (!rows || rows.length === 0) {
+                        showToast('File Excel kosong atau format tidak sesuai template.', 'warning');
+                        return;
+                    }
+
+                    let addedCount = 0;
+                    let skippedCount = 0;
+
+                    rows.forEach((row, index) => {
+                        // Normalisasi kunci kolom agar fleksibel (huruf besar/kecil/spasi)
+                        const normalized = {};
+                        Object.keys(row).forEach(k => {
+                            normalized[k.toLowerCase().trim()] = String(row[k] || '').trim();
+                        });
+
+                        const nama = normalized['nama lengkap'] || normalized['nama'] || normalized['nama guru'] || '';
+                        const nip = normalized['nip'] || normalized['nip / nuptk'] || normalized['nuptk'] || '';
+                        const jabatan = normalized['kelas/jabatan'] || normalized['jabatan'] || normalized['kelas'] || normalized['tugas'] || 'Guru Kelas';
+                        const pangkat = normalized['pangkat/golongan'] || normalized['pangkat'] || normalized['golongan'] || '';
+
+                        // Lewati baris kosong atau baris contoh bawaan template
+                        if (!nama || nama.toLowerCase().startsWith('contoh:')) {
+                            skippedCount++;
+                            return;
+                        }
+
+                        // Validasi duplikasi berdasarkan Nama atau NIP (jika NIP tidak kosong)
+                        const isDuplicate = state.guruList.some(g => {
+                            const sameName = g.nama.toLowerCase().trim() === nama.toLowerCase();
+                            const sameNip = nip && g.nip && g.nip.replace(/\s+/g, '') === nip.replace(/\s+/g, '');
+                            return sameName || sameNip;
+                        });
+
+                        if (isDuplicate) {
+                            skippedCount++;
+                            return;
+                        }
+
+                        state.guruList.push({
+                            id: 'g-' + Date.now() + '-' + index,
+                            nama,
+                            nip,
+                            jabatan,
+                            pangkat
+                        });
+                        addedCount++;
+                    });
+
+                    if (addedCount > 0) {
+                        safeSaveLocalStorage(STORAGE_KEYS.GURU, state.guruList);
+                        renderGuruTable();
+                        populateGuruDropdown();
+                        renderDashboard();
+                        showToast(`Berhasil mengimpor ${addedCount} guru baru!${skippedCount > 0 ? ` (${skippedCount} baris duplikat/kosong dilewati)` : ''}`, 'success');
+                    } else {
+                        showToast(`Tidak ada data guru baru yang ditambahkan (${skippedCount} baris duplikat atau tidak valid).`, 'warning');
+                    }
+                } catch (err) {
+                    console.error('Excel import error:', err);
+                    showToast('Gagal membaca file Excel. Pastikan file berformat .xlsx, .xls, atau .csv yang valid.', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+
+            reader.onerror = function() {
+                showToast('Gagal membaca file yang dipilih.', 'error');
+                event.target.value = '';
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // =========================================================================
+        // 6. MENU 3: INSTRUMEN OBSERVASI KELAS (NON-JUDGMENTAL)
+        // =========================================================================
+        function initObservasiItems(items = null) {
+            state.currentObservasiItems = items
+                ? JSON.parse(JSON.stringify(items))
+                : JSON.parse(JSON.stringify(DEFAULT_OBSERVASI_ASPEK));
+            renderObservasiTable();
+        }
+
+        function renderObservasiTable() {
+            const tbody = document.getElementById('observasi-tbody');
+            if (!tbody) return;
+
+            tbody.innerHTML = state.currentObservasiItems.map((item, idx) => {
+                const isTerlaksana = item.status === 'Terlaksana';
+                return `
+                <tr class="${isTerlaksana ? 'bg-white' : 'bg-amber-50/50'} hover:bg-slate-50/80 transition align-top">
+                    <td class="py-3 px-3 text-center font-bold text-slate-600">${idx + 1}</td>
+                    <td class="py-3 px-4">
+                        <textarea rows="2" onchange="updateObsAspek(${idx}, this.value)" placeholder="Tuliskan aspek pengamatan..." class="w-full rounded-lg border border-transparent hover:border-slate-300 focus:border-blue-800 bg-transparent focus:bg-white px-2 py-1 text-sm font-medium text-slate-800 outline-none resize-none">${escapeHtml(item.aspek)}</textarea>
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <select onchange="updateObsStatus(${idx}, this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold ${isTerlaksana ? 'text-emerald-700' : 'text-amber-700'} outline-none cursor-pointer">
+                            <option value="Terlaksana" ${isTerlaksana ? 'selected' : ''}>Terlaksana</option>
+                            <option value="Belum Optimal" ${!isTerlaksana ? 'selected' : ''}>Belum Optimal</option>
+                        </select>
+                    </td>
+                    <td class="py-3 px-4">
+                        <textarea rows="2" oninput="updateObsCatatan(${idx}, this.value)" placeholder="Catat fakta lapangan aktivitas guru & siswa..." class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm text-slate-700 focus:border-blue-800 outline-none">${escapeHtml(item.catatan)}</textarea>
+                    </td>
+                    <td class="py-3 px-2 text-center">
+                        ${item.isCustom ? `
+                            <button type="button" onclick="removeObservasiRow(${idx})" title="Hapus Baris Kustom" class="p-2 rounded-lg text-red-500 hover:bg-red-50 transition cursor-pointer">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        ` : `
+                            <span class="text-[10px] text-slate-400 font-medium">Baku</span>
+                        `}
+                    </td>
+                </tr>
+                `;
+            }).join('');
+        }
+
+        function updateObsAspek(idx, val) {
+            if (state.currentObservasiItems[idx]) {
+                state.currentObservasiItems[idx].aspek = val;
+                triggerAutoSynthesis();
+            }
+        }
+
+        function updateObsStatus(idx, val) {
+            if (state.currentObservasiItems[idx]) {
+                state.currentObservasiItems[idx].status = val;
+                renderObservasiTable();
+                triggerAutoSynthesis();
+            }
+        }
+
+        function updateObsCatatan(idx, val) {
+            if (state.currentObservasiItems[idx]) {
+                state.currentObservasiItems[idx].catatan = val;
+                triggerAutoSynthesis();
+            }
+        }
+
+        function addObservasiRow() {
+            state.currentObservasiItems.push({
+                aspek: '',
+                status: 'Terlaksana',
+                catatan: '',
+                isCustom: true
+            });
+            renderObservasiTable();
+            triggerAutoSynthesis();
+            showToast('Baris aspek pengamatan kustom ditambahkan.', 'info');
+        }
+
+        function removeObservasiRow(idx) {
+            state.currentObservasiItems.splice(idx, 1);
+            renderObservasiTable();
+            triggerAutoSynthesis();
+        }
+
+        // =========================================================================
+        // 7. ANALISIS KUADRAN GURU (MODEL GLICKMAN)
+        // =========================================================================
+        function getGlickmanMapping(abstraksi, komitmen) {
+            if (abstraksi === 'Tinggi' && komitmen === 'Tinggi') {
+                return {
+                    kuadran: 'Kuadran IV: Professionals',
+                    pendekatan: 'Non-Directive (Pendekatan Tak Langsung)',
+                    teknik: 'Mendengarkan aktif, memberi semangat, klarifikasi, presentasi alternatif bila diminta, dan pemecahan masalah mandiri.',
+                    deskripsi: 'Guru memiliki daya abstraksi tinggi dan komitmen tinggi. Kepala sekolah berperan sebagai fasilitator yang mendorong refleksi mandiri dan memberi kebebasan penuh kepada guru merancang perbaikan pembelajaran.',
+                    badgeColor: 'bg-emerald-100 text-emerald-900'
+                };
+            } else if (abstraksi === 'Tinggi' && (komitmen === 'Rendah' || komitmen === 'Sedang')) {
+                return {
+                    kuadran: 'Kuadran III: Analytical Observers',
+                    pendekatan: 'Collaborative (Pendekatan Kolaboratif)',
+                    teknik: 'Menyajikan persepsi, mengklarifikasi, mendengarkan persepsi guru, pemecahan masalah bersama, dan negosiasi pembagian tugas.',
+                    deskripsi: 'Guru memiliki kemampuan analisis masalah yang baik namun komitmen implementasinya perlu ditingkatkan. Kepala sekolah mengajak dialog setara, pemecahan masalah bersama, dan negosiasi pembagian tugas.',
+                    badgeColor: 'bg-blue-100 text-blue-900'
+                };
+            } else if ((abstraksi === 'Rendah' || abstraksi === 'Sedang') && komitmen === 'Tinggi') {
+                return {
+                    kuadran: 'Kuadran II: Unfocused Workers',
+                    pendekatan: 'Directive-Informational (Langsung Pilihan Terbatas)',
+                    teknik: 'Menyampaikan fokus masalah, menyajikan beberapa alternatif solusi konkret, mendampingi guru memilih solusi, dan menetapkan kriteria.',
+                    deskripsi: 'Guru memiliki semangat dan komitmen tinggi terhadap siswa, namun kesulitan merumuskan solusi pembelajaran secara detail. Kepala sekolah menawarkan beberapa alternatif solusi konkret untuk dipilih guru.',
+                    badgeColor: 'bg-amber-100 text-amber-900'
+                };
+            } else if (abstraksi === 'Sedang' && komitmen === 'Sedang') {
+                return {
+                    kuadran: 'Kuadran Transisi: Developing Teachers',
+                    pendekatan: 'Collaborative (Pendekatan Kolaboratif)',
+                    teknik: 'Dialog reflektif, klarifikasi fokus perbaikan, penyusunan rencana bersama, dan pendampingan berkala.',
+                    deskripsi: 'Guru memiliki pemahaman dan komitmen yang cukup. Kepala sekolah mendampingi secara kolaboratif untuk mempertajam alur Pembelajaran Mendalam.',
+                    badgeColor: 'bg-sky-100 text-sky-900'
+                };
+            } else {
+                return {
+                    kuadran: 'Kuadran I: Teacher Dropouts',
+                    pendekatan: 'Directive-Control (Pendekatan Langsung Terkontrol)',
+                    teknik: 'Klarifikasi masalah secara jelas, pemaparan data, pemberian arahan langkah konkret, demonstrasi mengajar (modeling), penetapan standar, dan penguatan motivasi.',
+                    deskripsi: 'Guru membutuhkan arahan terstruktur karena mengalami hambatan dalam mengidentifikasi masalah maupun solusinya. Kepala sekolah memberikan arahan konkret, contoh praktik mengajar, dan pendampingan intensif.',
+                    badgeColor: 'bg-rose-100 text-rose-900'
+                };
+            }
+        }
+
+        function updateGlickmanAnalysis() {
+            const absEl = document.getElementById('sup-abstraksi');
+            const komEl = document.getElementById('sup-komitmen');
+            if (!absEl || !komEl) return;
+
+            const mapping = getGlickmanMapping(absEl.value, komEl.value);
+            const qBadge = document.getElementById('glickman-quadrant-badge');
+            const aBadge = document.getElementById('glickman-approach-badge');
+            const tekEl = document.getElementById('glickman-teknik-text');
+            const descEl = document.getElementById('glickman-desc');
+
+            if (qBadge) {
+                qBadge.textContent = mapping.kuadran;
+                qBadge.className = `px-2.5 py-1 rounded-lg text-xs font-bold ${mapping.badgeColor}`;
+            }
+            if (aBadge) aBadge.textContent = `Pendekatan: ${mapping.pendekatan}`;
+            if (tekEl) tekEl.textContent = `Teknik Utama: ${mapping.teknik}`;
+            if (descEl) descEl.textContent = mapping.deskripsi;
+        }
+
+        // =========================================================================
+        // 8. ENGINE SINTESIS OTOMATIS BAB III (REAL-TIME)
+        // =========================================================================
+        function buildAutoBab3() {
+            const getVal = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value.trim() : '';
+            };
+
+            const guruSelect = document.getElementById('sup-guru-select');
+            const guru = state.guruList.find(g => g.id === (guruSelect ? guruSelect.value : ''));
+            const namaGuru = guru ? guru.nama : 'guru yang bersangkutan';
+            const mapel = getVal('sup-mapel') || 'mata pelajaran yang diampu';
+            const topik = getVal('sup-topik');
+            const pascaRefleksi = getVal('sup-pasca-refleksi');
+            const pascaBerhasil = getVal('sup-pasca-berhasil');
+            const pascaTantangan = getVal('sup-pasca-tantangan');
+            const pascaIde = getVal('sup-pasca-ide');
+            const abstraksi = getVal('sup-abstraksi') || 'Tinggi';
+            const komitmen = getVal('sup-komitmen') || 'Tinggi';
+            const glickman = getGlickmanMapping(abstraksi, komitmen);
+
+            const validItems = (state.currentObservasiItems || []).filter(it => it.aspek && it.aspek.trim());
+            const terlaksanaItems = validItems.filter(it => it.status === 'Terlaksana');
+            const belumItems = validItems.filter(it => it.status === 'Belum Optimal');
+
+            // 1. Kekuatan Guru
+            const kekuatanArr = [];
+            terlaksanaItems.forEach(it => {
+                const bukti = it.catatan.trim() ? ` (${it.catatan.trim()})` : '';
+                kekuatanArr.push(`Terlaksananya aspek "${it.aspek.trim()}"${bukti}.`);
+            });
+            if (pascaBerhasil) {
+                kekuatanArr.push(`Keberhasilan yang teridentifikasi pada dialog pasca-observasi: ${pascaBerhasil}`);
+            }
+            if (kekuatanArr.length === 0) {
+                kekuatanArr.push('Guru memiliki kesiapan perangkat pembelajaran dan keterbukaan dalam berdialog reflektif bersama kepala sekolah.');
+            }
+            const kekuatan = kekuatanArr.map((s, i) => `${i + 1}. ${s}`).join('\n');
+
+            // 2. Area yang Perlu Ditingkatkan
+            const peningkatanArr = [];
+            belumItems.forEach(it => {
+                const bukti = it.catatan.trim() ? ` — Fakta lapangan: ${it.catatan.trim()}` : '';
+                peningkatanArr.push(`Penguatan pada aspek "${it.aspek.trim()}"${bukti}.`);
+            });
+            if (pascaTantangan) {
+                peningkatanArr.push(`Tantangan pembelajaran yang disampaikan guru: ${pascaTantangan}`);
+            }
+            if (peningkatanArr.length === 0) {
+                peningkatanArr.push('Mempertahankan konsistensi fasilitasi pengalaman belajar mendalam (Memahami, Mengaplikasi, Merefleksi) dan memperkaya strategi pengayaan bagi siswa.');
+            }
+            const peningkatan = peningkatanArr.map((s, i) => `${i + 1}. ${s}`).join('\n');
+
+            // 3. Kesimpulan Umum Supervisi
+            const total = validItems.length;
+            const jmlTerlaksana = terlaksanaItems.length;
+            const persen = total > 0 ? Math.round((jmlTerlaksana / total) * 100) : 100;
+            const topikText = topik ? ` pada topik "${topik}"` : '';
+
+            let kesimpulan = `Berdasarkan hasil pengamatan kelas dan dialog reflektif, pelaksanaan pembelajaran ${mapel}${topikText} oleh ${namaGuru} berjalan dengan baik dan kondusif dengan keterlaksanaan ${jmlTerlaksana} dari ${total} aspek (${persen}%) indikator Pembelajaran Mendalam. `;
+            kesimpulan += `Sesuai analisis karakteristik guru (daya abstraksi ${abstraksi.toLowerCase()} dan komitmen ${komitmen.toLowerCase()}), guru berada pada kategori ${glickman.kuadran} sehingga pendampingan dilaksanakan menggunakan pendekatan ${glickman.pendekatan}. `;
+            if (belumItems.length > 0) {
+                kesimpulan += `Secara non-judgmental, pendampingan lanjutan difokuskan pada penyempurnaan ${belumItems.length} aspek yang belum optimal agar pengalaman belajar seluruh peserta didik semakin bermakna.`;
+            } else {
+                kesimpulan += `Praktik pembelajaran yang diterapkan telah memenuhi prinsip berkesadaran, bermakna, dan menggembirakan serta layak diimbaskan pada forum KKG sekolah.`;
+            }
+
+            // 4. Aktivitas & Sumber Daya Tindak Lanjut
+            const rtlArr = [];
+            if (pascaIde) {
+                rtlArr.push(`Menerapkan ide perbaikan dari guru: ${pascaIde}`);
+            }
+            if (belumItems.length > 0) {
+                const daftarAspek = belumItems.map(b => b.aspek.trim()).join('; ');
+                rtlArr.push(`Menyempurnakan rancangan aktivitas kelas khususnya pada aspek: ${daftarAspek}.`);
+            }
+            if (glickman.pendekatan.includes('Non-Directive')) {
+                rtlArr.push(`Kepala sekolah memfasilitasi guru menyusun rencana pengembangan mandiri dan berbagi praktik baik di KKG Mini ${state.profil.sekolah}.`);
+            } else if (glickman.pendekatan.includes('Collaborative')) {
+                rtlArr.push(`Kepala sekolah dan guru berkolaborasi menyusun modifikasi LKPD/skenario diskusi dan melaksanakan observasi pendampingan lanjutan.`);
+            } else if (glickman.pendekatan.includes('Directive-Informational')) {
+                rtlArr.push(`Kepala sekolah menyajikan alternatif strategi dan media pembelajaran aktif untuk dipilih dan diujicobakan guru pada pertemuan berikutnya.`);
+            } else {
+                rtlArr.push(`Kepala sekolah memberikan bimbingan langsung, modeling/demonstrasi pembelajaran di kelas, dan pemantauan berkala.`);
+            }
+            if (pascaRefleksi && rtlArr.length < 2) {
+                rtlArr.push(`Menindaklanjuti hasil refleksi guru (${pascaRefleksi}) melalui diskusi sejawat.`);
+            }
+            const rtlAktivitas = rtlArr.map((s, i) => `${i + 1}. ${s}`).join('\n');
+
+            return { kekuatan, peningkatan, kesimpulan, rtlAktivitas };
+        }
+
+        function triggerAutoSynthesis(forceAll = false) {
+            const auto = buildAutoBab3();
+            const map = {
+                kekuatan: 'sup-kekuatan',
+                peningkatan: 'sup-peningkatan',
+                kesimpulan: 'sup-kesimpulan',
+                rtlAktivitas: 'sup-rtl-aktivitas'
+            };
+
+            Object.keys(map).forEach(key => {
+                if (forceAll || !state.manualEdited[key]) {
+                    const el = document.getElementById(map[key]);
+                    if (el) el.value = auto[key];
+                    if (forceAll) state.manualEdited[key] = false;
+                }
+            });
+        }
+
+        function markManualEdited(key) {
+            state.manualEdited[key] = true;
+        }
+
+        function resetSingleFieldAuto(key) {
+            state.manualEdited[key] = false;
+            const auto = buildAutoBab3();
+            const map = {
+                kekuatan: 'sup-kekuatan',
+                peningkatan: 'sup-peningkatan',
+                kesimpulan: 'sup-kesimpulan',
+                rtlAktivitas: 'sup-rtl-aktivitas'
+            };
+            const el = document.getElementById(map[key]);
+            if (el && auto[key] !== undefined) {
+                el.value = auto[key];
+                showToast('Isian berhasil disinkronkan ulang dari data observasi.', 'info');
+            }
+        }
+
+        function syncAllBab3() {
+            triggerAutoSynthesis(true);
+            showToast('Seluruh bagian Bab III telah disinkronkan ulang!', 'success');
+        }
+
+        // =========================================================================
+        // 9. PENGUMPULAN DATA FORM & CONTOH SIMULASI SD NEGERI TERATAU
+        // =========================================================================
+        function collectFormData(silentValidation = false) {
+            const guruSelect = document.getElementById('sup-guru-select');
+            const guru = state.guruList.find(g => g.id === (guruSelect ? guruSelect.value : ''));
+
+            if (!guru) {
+                if (!silentValidation) {
+                    showToast('Silakan pilih Guru yang disupervisi terlebih dahulu!', 'error');
+                    if (guruSelect) guruSelect.focus();
+                }
+                return null;
+            }
+
+            const getVal = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value.trim() : '';
+            };
+
+            const kelas = getVal('sup-kelas') || guru.jabatan;
+            const mapel = getVal('sup-mapel');
+            const topik = getVal('sup-topik');
+            const tanggal = getVal('sup-tanggal');
+
+            if (!mapel || !topik || !tanggal) {
+                if (!silentValidation) {
+                    showToast('Kelas, Mata Pelajaran, Topik, dan Tanggal Supervisi wajib diisi!', 'error');
+                }
+                return null;
+            }
+
+            const abstraksi = getVal('sup-abstraksi') || 'Tinggi';
+            const komitmen = getVal('sup-komitmen') || 'Tinggi';
+            const glickman = getGlickmanMapping(abstraksi, komitmen);
+
+            return {
+                id: getVal('sup-id') || ('sup-' + Date.now()),
+                updatedAt: new Date().toISOString(),
+                guru: { ...guru },
+                kelas,
+                mapel,
+                topik,
+                tanggal,
+                jam: getVal('sup-jam') || 'Jam ke 1-2 (08.00 - 09.10 WIB)',
+                praTujuan: getVal('sup-pra-tujuan'),
+                praStrategi: getVal('sup-pra-strategi'),
+                praFokus: getVal('sup-pra-fokus'),
+                praJadwal: getVal('sup-pra-jadwal'),
+                observasiItems: JSON.parse(JSON.stringify(state.currentObservasiItems)),
+                pascaRefleksi: getVal('sup-pasca-refleksi'),
+                pascaBerhasil: getVal('sup-pasca-berhasil'),
+                pascaTantangan: getVal('sup-pasca-tantangan'),
+                pascaIde: getVal('sup-pasca-ide'),
+                abstraksi,
+                komitmen,
+                glickman,
+                kekuatan: getVal('sup-kekuatan'),
+                peningkatan: getVal('sup-peningkatan'),
+                kesimpulan: getVal('sup-kesimpulan'),
+                rtlAktivitas: getVal('sup-rtl-aktivitas'),
+                rtlSumber: getVal('sup-rtl-sumber'),
+                rtlWaktu: getVal('sup-rtl-waktu'),
+                customEditedHtml: null
+            };
+        }
+
+        function generateAndPreviewReport() {
+            const data = collectFormData(false);
+            if (!data) return;
+
+            // Jika sedang mengedit item riwayat yang sama, pertahankan ID-nya
+            const idEl = document.getElementById('sup-id');
+            if (idEl && !idEl.value) {
+                idEl.value = data.id;
+            }
+
+            state.currentReportData = data;
+            renderLaporanDocument(data);
+            updateArchiveStatusUI(data.id);
+            switchTab('laporan');
+            showToast('Laporan resmi berhasil di-generate! Klik "Simpan ke Riwayat" untuk mengarsipkan.', 'success');
+        }
+
+        function resetSupervisiForm() {
+            state.manualEdited = {
+                kekuatan: false,
+                peningkatan: false,
+                kesimpulan: false,
+                rtlAktivitas: false
+            };
+
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+            };
+
+            const heading = document.getElementById('form-supervisi-heading');
+            if (heading) heading.textContent = 'Input Supervisi Akademik Baru';
+
+            setVal('sup-id', '');
+            setVal('sup-guru-select', '');
+            onSelectTeacher();
+            setVal('sup-kelas', '');
+            setVal('sup-mapel', '');
+            setVal('sup-topik', '');
+            setVal('sup-tanggal', new Date().toISOString().split('T')[0]);
+            setVal('sup-jam', 'Jam ke 1-2 (08.00 - 09.10 WIB)');
+
+            setVal('sup-pra-tujuan', '');
+            setVal('sup-pra-strategi', '');
+            setVal('sup-pra-fokus', '');
+            setVal('sup-pra-jadwal', '');
+
+            initObservasiItems();
+
+            setVal('sup-pasca-refleksi', '');
+            setVal('sup-pasca-berhasil', '');
+            setVal('sup-pasca-tantangan', '');
+            setVal('sup-pasca-ide', '');
+
+            setVal('sup-abstraksi', 'Tinggi');
+            setVal('sup-komitmen', 'Tinggi');
+            updateGlickmanAnalysis();
+
+            setVal('sup-rtl-sumber', 'Forum KKG Mini Sekolah, Referensi Perangkat Ajar Pembelajaran Mendalam & Media Kelas');
+            setVal('sup-rtl-waktu', 'Pertemuan pembelajaran pekan berikutnya & Pendampingan KKG Sekolah');
+
+            triggerAutoSynthesis(true);
+        }
+
+        function runQuickSimulation() {
+            switchTab('form');
+            fillSimulationExample();
+        }
+
+        function fillSimulationExample() {
+            if (state.guruList.length === 0) {
+                loadGuru();
+            }
+            const guru = state.guruList[0];
+
+            state.manualEdited = {
+                kekuatan: false,
+                peningkatan: false,
+                kesimpulan: false,
+                rtlAktivitas: false
+            };
+
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+            };
+
+            const heading = document.getElementById('form-supervisi-heading');
+            if (heading) heading.textContent = 'Input Supervisi Akademik Baru (Contoh Simulasi)';
+
+            setVal('sup-id', '');
+            setVal('sup-guru-select', guru.id);
+            onSelectTeacher();
+
+            setVal('sup-kelas', 'Kelas V (Lima)');
+            setVal('sup-mapel', 'Ilmu Pengetahuan Alam dan Sosial (IPAS)');
+            setVal('sup-topik', 'Siklus Air dan Pelestarian Sumber Daya Air di Lingkungan Sekitar');
+            setVal('sup-tanggal', new Date().toISOString().split('T')[0]);
+            setVal('sup-jam', 'Jam ke 1-2 (08.00 - 09.10 WIB)');
+
+            setVal('sup-pra-tujuan', 'Siswa mampu memahami tahapan siklus air (evaporasi, kondensasi, presipitasi), mengaplikasikan konsep melalui pembuatan bagan/diorama siklus air kelompok, serta merefleksikan perilaku hemat air dalam kehidupan sehari-hari.');
+            setVal('sup-pra-strategi', 'Menggunakan model Problem Based Learning (PBL) dengan video fenomena kekeringan air bersih, alat peraga diorama siklus air, LKPD berbasis pemecahan masalah, serta asesmen formatif observasi diskusi dan presentasi.');
+            setVal('sup-pra-fokus', 'Kepala Sekolah (Syahrani, S.Pd) dan guru menyepakati fokus observasi pada keterlaksanaan alur Pembelajaran Mendalam (Memahami-Mengaplikasi-Merefleksi), penggunaan pertanyaan pemantik/reflektif, serta pemerataan partisipasi diskusi kelompok.');
+            setVal('sup-pra-jadwal', 'Pertemuan Pra-Observasi dilaksanakan sehari sebelum mengajar; Observasi Kelas pada Jam ke 1-2; dan Pasca-Observasi disepakati pukul 13.30 WIB di ruang Kepala SD Negeri Teratau.');
+
+            const simItems = [
+                {
+                    aspek: 'Menciptakan suasana belajar berkesadaran, bermakna, menggembirakan',
+                    status: 'Terlaksana',
+                    catatan: 'Guru mengawali kelas dengan apersepsi kontekstual tentang sumber air di Desa Teratau dan ice breaking singkat sehingga siswa antusias dan fokus.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Memfasilitasi pengalaman belajar Memahami',
+                    status: 'Terlaksana',
+                    catatan: 'Siswa mengamati video dan diorama siklus air lalu mengidentifikasi proses penguapan, pengembunan, dan hujan secara runtut.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Memfasilitasi pengalaman belajar Mengaplikasi',
+                    status: 'Terlaksana',
+                    catatan: 'Setiap kelompok menyusun bagan alur siklus air dan merumuskan solusi pencegahan pencemaran sungai di sekitar sekolah pada LKPD.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Memfasilitasi pengalaman belajar Merefleksi',
+                    status: 'Terlaksana',
+                    catatan: 'Di akhir pembelajaran siswa menuliskan satu komitmen penghematan air pada kartu refleksi dan mempresentasikannya.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Penggunaan teknik bertanya pemantik, diagnostik, dan reflektif',
+                    status: 'Terlaksana',
+                    catatan: 'Pertanyaan terbuka guru ("Apa dampaknya jika daerah resapan air berkurang?") memancing penalaran kritis siswa.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Pengelolaan diskusi kelompok & kolaborasi siswa',
+                    status: 'Belum Optimal',
+                    catatan: 'Sebagian besar kelompok aktif berdiskusi, namun 2 siswa di kelompok 3 tampak pasif karena belum ada pembagian peran tugas yang jelas.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Pemanfaatan media ajar & LKPD',
+                    status: 'Terlaksana',
+                    catatan: 'Media diorama dan LKPD kontekstual digunakan secara efektif memandu langkah penyelidikan siswa.',
+                    isCustom: false
+                },
+                {
+                    aspek: 'Penanganan/diferensiasi siswa dengan kebutuhan belajar berbeda',
+                    status: 'Belum Optimal',
+                    catatan: 'Guru membimbing siswa yang kesulitan memahami istilah kondensasi, namun belum menyiapkan tugas pengayaan bagi kelompok yang selesai lebih cepat.',
+                    isCustom: false
+                }
+            ];
+            initObservasiItems(simItems);
+
+            setVal('sup-pasca-refleksi', 'Guru merasa senang dan terbantu dengan kehadiran kepala sekolah yang kondusif, serta menyadari dinamika kerja kelompok siswa selama kegiatan inti.');
+            setVal('sup-pasca-berhasil', 'Penggunaan media visual diorama dan pertanyaan pemantik kontekstual berhasil membuat siswa memahami proses siklus air secara mendalam.');
+            setVal('sup-pasca-tantangan', 'Pembagian peran anggota kelompok belum merata sehingga masih ada siswa pasif, serta perlunya aktivitas pengayaan terstruktur bagi siswa yang cepat selesai.');
+            setVal('sup-pasca-ide', 'Menyiapkan kartu peran kelompok (Ketua, Penulis, Peneliti, Penyaji) serta lembar tantangan pengayaan "Detektif Hemat Air" untuk pertemuan berikutnya.');
+
+            setVal('sup-abstraksi', 'Tinggi');
+            setVal('sup-komitmen', 'Tinggi');
+            updateGlickmanAnalysis();
+
+            setVal('sup-rtl-sumber', 'Forum KKG Mini SD Negeri Teratau, Kartu Peran Kelompok & Lembar Pengayaan IPAS');
+            setVal('sup-rtl-waktu', 'Pertemuan pembelajaran pekan berikutnya & Pendampingan KKG Sekolah');
+
+            triggerAutoSynthesis(true);
+            showToast('Contoh simulasi terisi & Bab III otomatis tersintesis! Klik "Generate & Pratinjau Laporan Resmi".', 'success');
+        }
+
+        // =========================================================================
+        // 10. MENU 4: PRATINJAU, EDIT TEKS LANGSUNG, SIMPAN RIWAYAT, CETAK & WORD
+        // =========================================================================
+        function updateArchiveStatusUI(reportId) {
+            const badge = document.getElementById('archive-status-badge');
+            const btnLabel = document.getElementById('btn-save-history-label');
+            const btnSaveAsNew = document.getElementById('btn-save-as-new');
+
+            const isSaved = reportId && state.riwayatList.some(r => r.id === reportId);
+
+            if (badge) {
+                if (isSaved) {
+                    badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 self-start sm:self-center';
+                    badge.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>Tersimpan di Riwayat</span>`;
+                } else {
+                    badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40 self-start sm:self-center';
+                    badge.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>Belum Disimpan ke Riwayat</span>`;
+                }
+            }
+
+            if (btnLabel) {
+                btnLabel.textContent = isSaved ? 'Perbarui di Riwayat' : 'Simpan ke Riwayat';
+            }
+
+            if (btnSaveAsNew) {
+                if (isSaved) {
+                    btnSaveAsNew.classList.remove('hidden');
+                } else {
+                    btnSaveAsNew.classList.add('hidden');
+                }
+            }
+        }
+
+        function saveCurrentReportToHistory(saveAsNewCopy = false) {
+            if (!state.currentReportData) {
+                showToast('Tidak ada laporan yang sedang dibuka untuk disimpan.', 'error');
+                return;
+            }
+
+            // Jika mode edit langsung aktif, matikan dulu dan simpan HTML kertas yang diedit
+            if (state.isDirectEditMode) {
+                toggleDirectEdit();
+            }
+
+            const printArea = document.getElementById('print-area');
+            const reportCopy = JSON.parse(JSON.stringify(state.currentReportData));
+            reportCopy.updatedAt = new Date().toISOString();
+
+            // Simpan hasil suntingan teks langsung di kertas A4
+            if (printArea && printArea.innerHTML.trim()) {
+                reportCopy.customEditedHtml = printArea.innerHTML;
+            }
+
+            if (saveAsNewCopy) {
+                reportCopy.id = 'sup-' + Date.now();
+                state.riwayatList.unshift(reportCopy);
+                showToast('Salinan laporan baru berhasil disimpan ke Riwayat Supervisi!', 'success');
+            } else {
+                const existingIdx = state.riwayatList.findIndex(r => r.id === reportCopy.id);
+                if (existingIdx !== -1) {
+                    state.riwayatList[existingIdx] = reportCopy;
+                    showToast('Perubahan laporan berhasil diperbarui di Riwayat Supervisi!', 'success');
+                } else {
+                    state.riwayatList.unshift(reportCopy);
+                    showToast('Laporan berhasil disimpan ke Menu 5: Riwayat Supervisi!', 'success');
+                }
+            }
+
+            state.currentReportData = reportCopy;
+            const idEl = document.getElementById('sup-id');
+            if (idEl) idEl.value = reportCopy.id;
+
+            safeSaveLocalStorage(STORAGE_KEYS.RIWAYAT, state.riwayatList);
+            renderRiwayatList();
+            updateArchiveStatusUI(reportCopy.id);
+        }
+
+        function editCurrentReportInForm() {
+            if (state.isDirectEditMode) {
+                toggleDirectEdit();
+            }
+            if (state.currentReportData) {
+                loadReportDataIntoForm(state.currentReportData);
+            }
+            switchTab('form');
+        }
+
+        function toggleDirectEdit() {
+            const printArea = document.getElementById('print-area');
+            const btn = document.getElementById('btn-toggle-direct-edit');
+            const banner = document.getElementById('direct-edit-banner');
+            if (!printArea || !btn || !banner) return;
+
+            state.isDirectEditMode = !state.isDirectEditMode;
+
+            if (state.isDirectEditMode) {
+                printArea.classList.add('direct-edit-active');
+                printArea.setAttribute('contenteditable', 'true');
+                banner.classList.remove('hidden');
+                btn.classList.remove('bg-sky-900', 'text-sky-100');
+                btn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+                btn.innerHTML = `<i class="fa-solid fa-check"></i> <span>Selesai Edit Teks</span>`;
+                printArea.focus();
+                showToast('Mode Edit Teks Langsung aktif. Klik teks di laporan untuk mengedit.', 'info');
+            } else {
+                printArea.classList.remove('direct-edit-active');
+                printArea.removeAttribute('contenteditable');
+                banner.classList.add('hidden');
+                btn.classList.add('bg-sky-900', 'text-sky-100');
+                btn.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold');
+                btn.innerHTML = `<i class="fa-solid fa-i-cursor"></i> <span>Edit Teks Langsung</span>`;
+
+                if (state.currentReportData) {
+                    state.currentReportData.customEditedHtml = printArea.innerHTML;
+                }
+                showToast('Suntingan teks diterapkan. Klik "Simpan ke Riwayat" agar tersimpan permanen.', 'info');
+            }
+        }
+
+        function printReport() {
+            const printArea = document.getElementById('print-area');
+            if (!printArea || !printArea.innerHTML.trim()) {
+                showToast('Belum ada dokumen laporan untuk dicetak.', 'error');
+                return;
+            }
+
+            if (state.isDirectEditMode) {
+                toggleDirectEdit();
+            }
+
+            const contentHtml = printArea.innerHTML;
+            const docTitle = state.currentReportData
+                ? `SILAPAK_Laporan_Supervisi_${state.currentReportData.guru.nama.replace(/[^a-zA-Z0-9]/g, '_')}`
+                : 'SILAPAK_Laporan_Supervisi_SD_Negeri_Teratau';
+
+            let printWin = null;
+            try {
+                printWin = window.open('', '_blank', 'width=900,height=760');
+            } catch (e) {
+                printWin = null;
+            }
+
+            if (printWin && printWin.document) {
+                try {
+                    printWin.document.open();
+                    printWin.document.write(`
+                        <!DOCTYPE html>
+                        <html lang="id">
+                        <head>
+                            <meta charset="UTF-8">
+                            <title>${escapeHtml(docTitle)}</title>
+                            <script src="https://cdn.tailwindcss.com"><\/script>
+                            <style>
+                                body {
+                                    font-family: "Times New Roman", Times, serif;
+                                    font-size: 12pt;
+                                    line-height: 1.5;
+                                    color: #000000;
+                                    background: #ffffff;
+                                    margin: 0;
+                                    padding: 20px;
+                                }
+                                table { border-collapse: collapse; width: 100%; }
+                                .avoid-break, tr, td, th { page-break-inside: avoid; break-inside: avoid; }
+                                @page { size: A4 portrait; margin: 1.8cm 2cm 1.8cm 2.2cm; }
+                            </style>
+                        </head>
+                        <body>
+                            <div class="max-w-4xl mx-auto">
+                                ${contentHtml}
+                            </div>
+                            <script>
+                                window.onload = function() {
+                                    setTimeout(function() {
+                                        window.focus();
+                                        window.print();
+                                    }, 650);
+                                };
+                            <\/script>
+                        </body>
+                        </html>
+                    `);
+                    printWin.document.close();
+                    showToast('Membuka jendela Cetak / Simpan PDF...', 'success');
+                    return;
+                } catch (err) {
+                    console.warn('Popup print error, using fallback window.print():', err);
+                }
+            }
+
+            // Fallback otomatis jika popup diblokir browser
+            showToast('Membuka dialog cetak halaman (Pilih "Save as PDF")...', 'info');
+            setTimeout(() => {
+                window.print();
+            }, 300);
+        }
+
+        function downloadWord() {
+            const printArea = document.getElementById('print-area');
+            if (!printArea || !printArea.innerHTML.trim()) {
+                showToast('Belum ada dokumen laporan untuk diunduh.', 'error');
+                return;
+            }
+
+            if (state.isDirectEditMode) {
+                toggleDirectEdit();
+            }
+
+            try {
+                const clone = printArea.cloneNode(true);
+
+                // Konversi Kop Surat menjadi tabel Word agar rapi
+                const kopHeader = clone.querySelector('.kop-surat-container');
+                if (kopHeader) {
+                    const textPart = kopHeader.querySelector('.kop-text-part');
+                    const textHtml = textPart ? textPart.innerHTML : kopHeader.innerHTML;
+                    if (state.profil.logo) {
+                        kopHeader.outerHTML = `
+                            <table style="width:100%; border-bottom: 3pt double #000000; margin-bottom: 14pt; border-collapse: collapse;">
+                                <tr>
+                                    <td style="width: 72pt; text-align: center; vertical-align: middle; padding-bottom: 8pt;">
+                                        <img src="${state.profil.logo}" width="68" height="68" style="width:68px; height:68px; object-fit:contain;" />
+                                    </td>
+                                    <td style="text-align: center; vertical-align: middle; padding-bottom: 8pt;">
+                                        ${textHtml}
+                                    </td>
+                                </tr>
+                            </table>
+                        `;
+                    }
+                }
+
+                // Konversi Blok Tanda Tangan 2 Kolom ke tabel Word
+                const ttdContainer = clone.querySelector('.ttd-container');
+                if (ttdContainer) {
+                    const cols = ttdContainer.querySelectorAll('.ttd-col');
+                    if (cols.length === 2) {
+                        ttdContainer.outerHTML = `
+                            <table style="width:100%; margin-top: 24pt; border-collapse: collapse;">
+                                <tr>
+                                    <td style="width:50%; text-align:center; vertical-align:top;">${cols[0].innerHTML}</td>
+                                    <td style="width:50%; text-align:center; vertical-align:top;">${cols[1].innerHTML}</td>
+                                </tr>
+                            </table>
+                        `;
+                    }
+                }
+
+                const wordDoc = `
+                    <html xmlns:o='urn:schemas-microsoft-com:office:office'
+                          xmlns:w='urn:schemas-microsoft-com:office:word'
+                          xmlns='http://www.w3.org/TR/REC-html40'>
+                    <head>
+                        <meta charset='utf-8'>
+                        <title>SILAPAK - Laporan Supervisi Akademik</title>
+                        <style>
+                            @page { size: A4; margin: 1.8cm 2cm 1.8cm 2.2cm; }
+                            body { font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.45; color: #000000; }
+                            h1 { font-size: 13pt; font-weight: bold; text-align: center; margin: 0; }
+                            h2 { font-size: 12pt; font-weight: bold; text-align: center; background-color: #f1f5f9; border-top: 1pt solid #000000; border-bottom: 1pt solid #000000; padding: 4pt 0; margin-top: 14pt; margin-bottom: 8pt; }
+                            h3 { font-size: 12pt; font-weight: bold; margin-top: 8pt; margin-bottom: 4pt; }
+                            p { margin: 0 0 6pt 0; text-align: justify; }
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 8pt; font-size: 11pt; }
+                            th, td { padding: 4pt 6pt; vertical-align: top; }
+                            .border-table th, .border-table td { border: 1pt solid #000000; }
+                            .border-table th { background-color: #e2e8f0; font-weight: bold; text-align: center; }
+                            .box-panel { border: 1pt solid #475569; padding: 8pt; background-color: #f8fafc; margin-bottom: 8pt; }
+                            .text-center { text-align: center; }
+                            .font-bold { font-weight: bold; }
+                            .underline { text-decoration: underline; }
+                            .uppercase { text-transform: uppercase; }
+                            .indent-8 { text-indent: 24pt; }
+                        </style>
+                    </head>
+                    <body>
+                        ${clone.innerHTML}
+                    </body>
+                    </html>
+                `;
+
+                const blob = new Blob(['\ufeff', wordDoc], { type: 'application/msword;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const fileName = state.currentReportData
+                    ? `SILAPAK_Laporan_Supervisi_${state.currentReportData.guru.nama.replace(/[^a-zA-Z0-9]/g, '_')}.doc`
+                    : 'SILAPAK_Laporan_Supervisi_SD_Negeri_Teratau.doc';
+
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 200);
+
+                showToast('Dokumen Word (.doc) berhasil diunduh!');
+            } catch (err) {
+                console.error('Download Word error:', err);
+                showToast('Gagal mengekspor dokumen Word.', 'error');
+            }
+        }
+
+        function renderLaporanDocument(data) {
+            const p = state.profil;
+            const container = document.getElementById('print-area');
+            if (!container) return;
+
+            // Jika laporan memiliki hasil suntingan teks langsung yang tersimpan, tampilkan langsung
+            if (data.customEditedHtml) {
+                container.innerHTML = data.customEditedHtml;
+                return;
+            }
+
+            const dinasHtml = (p.dinas || '').split('\n').map(line => `<div class="font-bold tracking-wide uppercase">${escapeHtml(line)}</div>`).join('');
+            const logoHtml = p.logo ? `
+                <div class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center">
+                    <img src="${p.logo}" alt="Logo Sekolah" class="max-w-full max-h-full object-contain">
+                </div>
+            ` : '';
+
+            const obsRowsHtml = (data.observasiItems || []).map((item, idx) => {
+                const isTerlaksana = item.status === 'Terlaksana';
+                return `
+                <tr>
+                    <td class="border border-black px-2 py-2 text-center align-top">${idx + 1}</td>
+                    <td class="border border-black px-3 py-2 align-top font-medium">${escapeHtml(item.aspek)}</td>
+                    <td class="border border-black px-2 py-2 text-center align-top font-bold">${isTerlaksana ? 'Terlaksana' : 'Belum Optimal'}</td>
+                    <td class="border border-black px-3 py-2 align-top text-justify">${formatMultilineText(item.catatan || '-')}</td>
+                </tr>
+                `;
+            }).join('');
+
+            const tempatTtd = p.tempatTtd || 'Simpung Layung';
+
+            container.innerHTML = `
+                <!-- KOP SURAT RESMI -->
+                <div class="kop-surat-container border-b-4 border-double border-black pb-3.5 mb-6 flex items-center justify-center gap-4 sm:gap-6">
+                    ${logoHtml}
+                    <div class="kop-text-part text-center flex-1">
+                        <div class="text-sm sm:text-base leading-snug">
+                            ${dinasHtml}
+                        </div>
+                        <div class="text-lg sm:text-xl font-extrabold uppercase tracking-wider mt-0.5">
+                            ${escapeHtml(p.sekolah)}
+                        </div>
+                        <div class="text-xs sm:text-sm mt-0.5">
+                            ${p.npsn ? `NPSN: ${escapeHtml(p.npsn)} &bull; ` : ''}${escapeHtml(p.alamat)}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- JUDUL LAPORAN -->
+                <div class="text-center mb-6">
+                    <h1 class="text-base sm:text-lg font-bold uppercase underline tracking-wide">
+                        LAPORAN HASIL SUPERVISI AKADEMIK PEMBELAJARAN MENDALAM
+                    </h1>
+                    <p class="text-xs sm:text-sm mt-1">
+                        Tahun Ajaran ${escapeHtml(p.tahunAjaran)} &bull; Semester ${escapeHtml(p.semester)}
+                    </p>
+                </div>
+
+                <!-- IDENTITAS PELAKSANAAN -->
+                <div class="mb-6 avoid-break">
+                    <table class="w-full text-xs sm:text-sm border-collapse">
+                        <tbody>
+                            <tr>
+                                <td class="py-1 w-52 font-bold">Nama Satuan Pendidikan</td>
+                                <td class="py-1 w-4">:</td>
+                                <td class="py-1">${escapeHtml(p.sekolah)} (NPSN: ${escapeHtml(p.npsn || '-')})</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Nama Guru</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1 font-bold">${escapeHtml(data.guru.nama)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">NIP / NUPTK</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(data.guru.nip || '-')}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Pangkat / Golongan</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(data.guru.pangkat || '-')}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Kelas / Jabatan</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(data.kelas)} (${escapeHtml(data.guru.jabatan)})</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Mata Pelajaran</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(data.mapel)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Topik / Materi Pokok</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(data.topik)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Hari / Tanggal Supervisi</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${formatTanggalIndo(data.tanggal)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Jam ke- / Alokasi Waktu</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(data.jam)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1 font-bold">Kepala Sekolah / Supervisor</td>
+                                <td class="py-1">:</td>
+                                <td class="py-1">${escapeHtml(p.kepsek)} (NIP. ${escapeHtml(p.nipKepsek || '-')})</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- BAB I: PENDAHULUAN -->
+                <div class="mb-6">
+                    <h2 class="text-sm sm:text-base font-bold uppercase text-center border-y border-black py-1.5 mb-4 bg-slate-50">
+                        BAB I<br>PENDAHULUAN
+                    </h2>
+
+                    <div class="space-y-3 text-justify">
+                        <div>
+                            <h3 class="font-bold mb-1">A. Latar Belakang</h3>
+                            <p class="indent-8">
+                                Supervisi akademik merupakan salah satu dimensi kompetensi utama Kepala Sekolah dalam upaya menjamin mutu proses pembelajaran di satuan pendidikan. Selaras dengan panduan Pembelajaran Mendalam (<em>Deep Learning</em>) Kementerian Pendidikan Dasar dan Menengah (Kemendikdasmen), supervisi akademik dilaksanakan dengan prinsip non-judgmental (tanpa memberikan skor angka maupun label peringkat kinerja), melainkan berfokus pada pendampingan profesional (<em>coaching</em>) yang dialogis dan kolaboratif.
+                            </p>
+                            <p class="indent-8 mt-1.5">
+                                Melalui tahapan supervisi klinis yang meliputi pertemuan pra-observasi, observasi kelas, dan pertemuan pasca-observasi, Kepala ${escapeHtml(p.sekolah)} mendampingi guru dalam merancang serta memfasilitasi pengalaman belajar peserta didik yang berkesadaran, bermakna, dan menggembirakan melalui alur <em>Memahami, Mengaplikasi,</em> dan <em>Merefleksi</em>.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold mb-1">B. Tujuan Supervisi Akademik</h3>
+                            <ol class="list-decimal pl-6 space-y-1">
+                                <li>Meningkatkan profesionalisme dan keterampilan guru dalam merencanakan, melaksanakan, serta mengevaluasi Pembelajaran Mendalam di kelas.</li>
+                                <li>Mengidentifikasi kekuatan praktik pembelajaran yang sudah berjalan optimal serta area pengembangan berdasarkan fakta pengamatan kelas.</li>
+                                <li>Menumbuhkan budaya refleksi diri dan kolaborasi sejawat melalui umpan balik yang spesifik, aplikatif, dan berorientasi pada kebutuhan belajar siswa.</li>
+                            </ol>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold mb-1">C. Sasaran Supervisi</h3>
+                            <p class="indent-8">
+                                Sasaran supervisi akademik ini adalah pelaksanaan pembelajaran mata pelajaran <strong>${escapeHtml(data.mapel)}</strong> dengan topik <strong>"${escapeHtml(data.topik)}"</strong> pada <strong>${escapeHtml(data.kelas)}</strong> yang diampu oleh <strong>${escapeHtml(data.guru.nama)}</strong> di ${escapeHtml(p.sekolah)} Semester ${escapeHtml(p.semester)} Tahun Ajaran ${escapeHtml(p.tahunAjaran)}.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BAB II: PELAKSANAAN SUPERVISI AKADEMIK -->
+                <div class="mb-6">
+                    <h2 class="text-sm sm:text-base font-bold uppercase text-center border-y border-black py-1.5 mb-4 bg-slate-50">
+                        BAB II<br>PELAKSANAAN SUPERVISI AKADEMIK
+                    </h2>
+
+                    <div class="space-y-4 text-justify">
+                        <!-- A. Pra-Observasi -->
+                        <div class="avoid-break">
+                            <h3 class="font-bold mb-1.5">A. Hasil Pertemuan Pra-Observasi</h3>
+                            <p class="mb-2">
+                                Sebelum pelaksanaan observasi di kelas, Kepala Sekolah dan guru telah melaksanakan dialog pra-observasi dalam suasana akrab dan kolegial dengan kesimpulan percakapan sebagai berikut:
+                            </p>
+                            <div class="box-panel border border-slate-600 p-3.5 bg-slate-50/60 space-y-2">
+                                <div>
+                                    <span class="font-bold">1. Tujuan Pembelajaran & Alur Memahami-Mengaplikasi-Merefleksi:</span>
+                                    <div class="pl-4 mt-0.5">${formatMultilineText(data.praTujuan || 'Guru merancang pengalaman belajar mendalam untuk membangun pemahaman konseptual, aplikasi nyata, dan refleksi siswa.')}</div>
+                                </div>
+                                <div>
+                                    <span class="font-bold">2. Strategi / Model Pembelajaran & Media / LKPD:</span>
+                                    <div class="pl-4 mt-0.5">${formatMultilineText(data.praStrategi || 'Guru menyiapkan model pembelajaran aktif, media pembelajaran kontekstual, LKPD, serta asesmen formatif.')}</div>
+                                </div>
+                                <div>
+                                    <span class="font-bold">3. Fokus Observasi yang Disepakati:</span>
+                                    <div class="pl-4 mt-0.5">${formatMultilineText(data.praFokus || 'Fokus observasi diarahkan pada keterlaksanaan alur Pembelajaran Mendalam dan interaksi aktif peserta didik.')}</div>
+                                </div>
+                                <div>
+                                    <span class="font-bold">4. Jadwal Observasi & Pasca-Observasi:</span>
+                                    <div class="pl-4 mt-0.5">${formatMultilineText(data.praJadwal || `Observasi kelas dilaksanakan pada ${formatTanggalIndo(data.tanggal)} (${data.jam}).`)}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- B. Observasi Pelaksanaan Pembelajaran -->
+                        <div>
+                            <h3 class="font-bold mb-1.5">B. Hasil Observasi Pelaksanaan Pembelajaran</h3>
+                            <p class="mb-2">
+                                Pengamatan proses pembelajaran dilakukan secara objektif tanpa memberikan skor angka, melainkan mencatat fakta lapangan aktivitas guru dan siswa berdasarkan instrumen berikut:
+                            </p>
+                            <table class="border-table w-full border-collapse border border-black text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="bg-slate-200 font-bold text-center">
+                                        <th class="border border-black px-2 py-2 w-10">No</th>
+                                        <th class="border border-black px-3 py-2 w-2/5">Aspek yang Diamati</th>
+                                        <th class="border border-black px-2 py-2 w-28">Status</th>
+                                        <th class="border border-black px-3 py-2">Catatan Fakta Lapangan (Aktivitas Guru & Siswa)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${obsRowsHtml}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- C. Pasca-Observasi & Analisis Pendekatan Supervisi -->
+                        <div class="avoid-break">
+                            <h3 class="font-bold mb-1.5">C. Hasil Pertemuan Pasca-Observasi & Analisis Pendekatan Supervisi</h3>
+                            <p class="mb-2">
+                                Setelah pembelajaran selesai, Kepala Sekolah mengajak guru berdialog reflektif untuk menggali pengalaman mengajar serta menentukan pendekatan pendampingan berdasarkan pemetaan karakteristik guru (Model Glickman):
+                            </p>
+                            <div class="box-panel border border-slate-600 p-3.5 space-y-2.5">
+                                <div>
+                                    <span class="font-bold">1. Kesimpulan Percakapan Pasca-Observasi:</span>
+                                    <ul class="list-disc pl-7 mt-1 space-y-1">
+                                        <li><strong>Refleksi & Perasaan Guru:</strong> ${formatMultilineText(data.pascaRefleksi || 'Guru merasa terbantu dengan pendampingan yang dialogis dan non-judgmental.')}</li>
+                                        <li><strong>Hal Positif / Keberhasilan:</strong> ${formatMultilineText(data.pascaBerhasil || 'Siswa menunjukkan antusiasme dan keterlibatan aktif selama pembelajaran.')}</li>
+                                        <li><strong>Tantangan / Kendala Guru:</strong> ${formatMultilineText(data.pascaTantangan || 'Pengelolaan pemerataan partisipasi kelompok dan pengayaan siswa cepat belajar.')}</li>
+                                        <li><strong>Ide Perbaikan dari Guru:</strong> ${formatMultilineText(data.pascaIde || 'Menyempurnakan pembagian peran kelompok dan menyusun lembar pengayaan terstruktur.')}</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <span class="font-bold">2. Analisis Karakteristik Guru (Kuadran Glickman) & Pendekatan Supervisi:</span>
+                                    <ul class="list-disc pl-7 mt-1 space-y-0.5">
+                                        <li><strong>Tingkat Daya Abstraksi:</strong> ${escapeHtml(data.abstraksi)} &nbsp;|&nbsp; <strong>Tingkat Komitmen:</strong> ${escapeHtml(data.komitmen)}</li>
+                                        <li><strong>Kategori Kuadran Guru:</strong> ${escapeHtml(data.glickman.kuadran)}</li>
+                                        <li><strong>Pendekatan Supervisi:</strong> ${escapeHtml(data.glickman.pendekatan)}</li>
+                                        <li><strong>Teknik Pendampingan:</strong> ${escapeHtml(data.glickman.teknik)}</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BAB III: KESIMPULAN DAN TINDAK LANJUT -->
+                <div class="mb-8 avoid-break">
+                    <h2 class="text-sm sm:text-base font-bold uppercase text-center border-y border-black py-1.5 mb-4 bg-slate-50">
+                        BAB III<br>KESIMPULAN DAN TINDAK LANJUT
+                    </h2>
+
+                    <div class="space-y-3 text-justify">
+                        <div>
+                            <h3 class="font-bold mb-1">A. Kekuatan Guru</h3>
+                            <div class="pl-4">${formatMultilineText(data.kekuatan)}</div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold mb-1">B. Area yang Perlu Ditingkatkan</h3>
+                            <div class="pl-4">${formatMultilineText(data.peningkatan)}</div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold mb-1">C. Kesimpulan Umum Supervisi</h3>
+                            <p class="indent-8">${formatMultilineText(data.kesimpulan)}</p>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold mb-1.5">D. Matriks Rencana Tindak Lanjut</h3>
+                            <table class="border-table w-full border-collapse border border-black text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="bg-slate-200 font-bold text-center">
+                                        <th class="border border-black px-3 py-2 w-2/5">Aktivitas Tindak Lanjut</th>
+                                        <th class="border border-black px-3 py-2 w-2/5">Sumber Daya / Dukungan Sekolah</th>
+                                        <th class="border border-black px-3 py-2 w-1/5">Target Waktu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="border border-black px-3 py-2 align-top">${formatMultilineText(data.rtlAktivitas)}</td>
+                                        <td class="border border-black px-3 py-2 align-top">${formatMultilineText(data.rtlSumber || 'Forum KKG Mini Sekolah & Referensi Perangkat Ajar')}</td>
+                                        <td class="border border-black px-3 py-2 align-top text-center">${formatMultilineText(data.rtlWaktu || 'Pertemuan berikutnya')}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BLOK TANDA TANGAN 2 KOLOM -->
+                <div class="ttd-container mt-10 pt-4 grid grid-cols-2 gap-8 text-xs sm:text-sm avoid-break">
+                    <div class="ttd-col text-center">
+                        <p>&nbsp;</p>
+                        <p>Guru yang Disupervisi,</p>
+                        <div class="h-20"></div>
+                        <p class="font-bold underline">${escapeHtml(data.guru.nama)}</p>
+                        <p>NIP. ${escapeHtml(data.guru.nip || '........................................')}</p>
+                    </div>
+                    <div class="ttd-col text-center">
+                        <p>${escapeHtml(tempatTtd)}, ${formatTanggalIndo(data.tanggal)}</p>
+                        <p>Kepala ${escapeHtml(p.sekolah)},</p>
+                        <div class="h-20"></div>
+                        <p class="font-bold underline">${escapeHtml(p.kepsek)}</p>
+                        <p>NIP. ${escapeHtml(p.nipKepsek || '........................................')}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 11. MENU 5: RIWAYAT SUPERVISI (FILTER, LIHAT, EDIT, CETAK, HAPUS)
+        // =========================================================================
+        function loadRiwayat() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEYS.RIWAYAT);
+                state.riwayatList = saved ? JSON.parse(saved) : [];
+            } catch (e) {
+                state.riwayatList = [];
+            }
+            renderRiwayatList();
+        }
+
+        function renderRiwayatList() {
+            const container = document.getElementById('riwayat-list-container');
+            const badge = document.getElementById('badge-riwayat-count');
+            const totalText = document.getElementById('riwayat-total-text');
+            const searchEl = document.getElementById('riwayat-search');
+
+            const totalCount = state.riwayatList.length;
+            if (badge) badge.textContent = totalCount;
+            if (totalText) totalText.textContent = `${totalCount} arsip laporan`;
+            if (!container) return;
+
+            const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+            const filtered = state.riwayatList.filter(item => {
+                if (!query) return true;
+                const hay = `${item.guru.nama} ${item.kelas} ${item.mapel} ${item.topik} ${item.glickman.kuadran}`.toLowerCase();
+                return hay.includes(query);
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="md:col-span-2 py-12 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300">
+                        <i class="fa-solid fa-box-open text-3xl text-slate-400 mb-3 block"></i>
+                        <p class="text-slate-700 font-semibold">
+                            ${totalCount === 0 ? 'Belum ada riwayat laporan supervisi yang tersimpan.' : 'Tidak ditemukan arsip yang cocok dengan kata kunci pencarian.'}
+                        </p>
+                        <p class="text-xs text-slate-500 mt-1">
+                            ${totalCount === 0 ? 'Buat laporan pada Menu 3, lalu klik "Simpan ke Riwayat" di halaman Pratinjau Laporan.' : 'Coba gunakan kata kunci pencarian yang lain.'}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => `
+                <div class="p-5 rounded-2xl border border-slate-200 hover:border-blue-300 bg-white shadow-2xs transition flex flex-col justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-900 border border-blue-100">
+                                <i class="fa-regular fa-calendar mr-1"></i>${formatTanggalIndo(item.tanggal)}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                ${item.customEditedHtml ? `
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-900" title="Memiliki suntingan teks langsung">
+                                        <i class="fa-solid fa-pen-nib"></i> Diedit
+                                    </span>
+                                ` : ''}
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold ${item.glickman.badgeColor}">
+                                    ${escapeHtml(item.glickman.kuadran)}
+                                </span>
+                            </div>
+                        </div>
+
+                        <h3 class="font-heading font-bold text-base text-slate-900">${escapeHtml(item.guru.nama)}</h3>
+                        <p class="text-xs text-slate-500 mb-2.5">${escapeHtml(item.kelas)} &bull; NIP: ${escapeHtml(item.guru.nip || '-')}</p>
+
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1">
+                            <p><span class="font-semibold text-slate-700">Mata Pelajaran:</span> ${escapeHtml(item.mapel)}</p>
+                            <p><span class="font-semibold text-slate-700">Topik:</span> ${escapeHtml(item.topik)}</p>
+                            <p><span class="font-semibold text-slate-700">Pendekatan:</span> ${escapeHtml(item.glickman.pendekatan)}</p>
+                        </div>
+                    </div>
+
+                    <!-- 4 Tombol Aksi: Lihat, Edit, Cetak, Hapus -->
+                    <div class="flex flex-wrap items-center justify-end gap-1.5 pt-3 border-t border-slate-100">
+                        <button type="button" onclick="viewRiwayatItem('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white transition cursor-pointer flex items-center gap-1">
+                            <i class="fa-solid fa-eye"></i> Lihat
+                        </button>
+                        <button type="button" onclick="editRiwayatItem('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer flex items-center gap-1">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                        </button>
+                        <button type="button" onclick="printRiwayatItem('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer flex items-center gap-1">
+                            <i class="fa-solid fa-print"></i> Cetak
+                        </button>
+                        <button type="button" onclick="deleteRiwayatItem('${item.id}')" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition cursor-pointer flex items-center gap-1" title="Hapus Laporan">
+                            <i class="fa-solid fa-trash"></i> Hapus
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function viewRiwayatItem(id) {
+            const item = state.riwayatList.find(r => r.id === id);
+            if (!item) return;
+
+            state.currentReportData = JSON.parse(JSON.stringify(item));
+            renderLaporanDocument(state.currentReportData);
+            updateArchiveStatusUI(item.id);
+            switchTab('laporan');
+        }
+
+        function printRiwayatItem(id) {
+            const item = state.riwayatList.find(r => r.id === id);
+            if (!item) return;
+
+            state.currentReportData = JSON.parse(JSON.stringify(item));
+            renderLaporanDocument(state.currentReportData);
+            updateArchiveStatusUI(item.id);
+            switchTab('laporan');
+
+            setTimeout(() => {
+                printReport();
+            }, 250);
+        }
+
+        function editRiwayatItem(id) {
+            const item = state.riwayatList.find(r => r.id === id);
+            if (!item) return;
+
+            loadReportDataIntoForm(item);
+            switchTab('form');
+            showToast('Data laporan dimuat ke Menu 3 untuk diedit.', 'info');
+        }
+
+        function loadReportDataIntoForm(item) {
+            const setVal = (elId, val) => {
+                const el = document.getElementById(elId);
+                if (el) el.value = val || '';
+            };
+
+            const heading = document.getElementById('form-supervisi-heading');
+            if (heading) heading.textContent = `Edit Laporan Supervisi: ${item.guru.nama}`;
+
+            setVal('sup-id', item.id);
+
+            if (!state.guruList.some(g => g.id === item.guru.id)) {
+                state.guruList.push(item.guru);
+                populateGuruDropdown();
+            }
+            setVal('sup-guru-select', item.guru.id);
+            onSelectTeacher();
+
+            setVal('sup-kelas', item.kelas || item.guru.jabatan);
+            setVal('sup-mapel', item.mapel);
+            setVal('sup-topik', item.topik);
+            setVal('sup-tanggal', item.tanggal);
+            setVal('sup-jam', item.jam);
+
+            setVal('sup-pra-tujuan', item.praTujuan);
+            setVal('sup-pra-strategi', item.praStrategi);
+            setVal('sup-pra-fokus', item.praFokus);
+            setVal('sup-pra-jadwal', item.praJadwal);
+
+            initObservasiItems(item.observasiItems);
+
+            setVal('sup-pasca-refleksi', item.pascaRefleksi);
+            setVal('sup-pasca-berhasil', item.pascaBerhasil);
+            setVal('sup-pasca-tantangan', item.pascaTantangan);
+            setVal('sup-pasca-ide', item.pascaIde);
+
+            setVal('sup-abstraksi', item.abstraksi);
+            setVal('sup-komitmen', item.komitmen);
+            updateGlickmanAnalysis();
+
+            // Tandai Bab III sebagai manualEdited agar teks yang sudah tersimpan tidak tertimpa otomatis saat form dibuka
+            state.manualEdited = {
+                kekuatan: true,
+                peningkatan: true,
+                kesimpulan: true,
+                rtlAktivitas: true
+            };
+
+            setVal('sup-kekuatan', item.kekuatan);
+            setVal('sup-peningkatan', item.peningkatan);
+            setVal('sup-kesimpulan', item.kesimpulan);
+            setVal('sup-rtl-aktivitas', item.rtlAktivitas);
+            setVal('sup-rtl-sumber', item.rtlSumber);
+            setVal('sup-rtl-waktu', item.rtlWaktu);
+        }
+
+        function deleteRiwayatItem(id) {
+            const item = state.riwayatList.find(r => r.id === id);
+            if (!item) return;
+
+            showConfirm(
+                'Hapus Arsip Laporan?',
+                `Apakah Anda yakin ingin menghapus laporan supervisi "${item.guru.nama} - ${item.mapel}" dari Riwayat Supervisi?`,
+                () => {
+                    state.riwayatList = state.riwayatList.filter(r => r.id !== id);
+                    safeSaveLocalStorage(STORAGE_KEYS.RIWAYAT, state.riwayatList);
+                    renderRiwayatList();
+                    if (state.currentReportData && state.currentReportData.id === id) {
+                        updateArchiveStatusUI(id);
+                    }
+                    showToast('Arsip laporan berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        // =========================================================================
+        // 12. HELPER FORMATTING & ESCAPE HTML
+        // =========================================================================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatMultilineText(str) {
+            if (!str) return '-';
+            return escapeHtml(str).replace(/\n/g, '<br>');
+        }
+
+        function formatTanggalIndo(dateStr) {
+            if (!dateStr) return '-';
+            const bulan = [
+                'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            ];
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const year = parts[0];
+            const month = bulan[parseInt(parts[1], 10) - 1] || parts[1];
+            const day = parseInt(parts[2], 10);
+            return `${day} ${month} ${year}`;
+        }
+
+        // =========================================================================
+        // 13. INISIALISASI SAAT HALAMAN DIMUAT
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                loadProfil();
+                loadGuru();
+                loadRiwayat();
+                resetSupervisiForm();
+                switchTab('beranda');
+            } catch (err) {
+                console.error('Initialization error:', err);
+                showToast('Terjadi kendala saat memuat aplikasi SILAPAK.', 'error');
+            }
+        });
+    </script>
+</body>
+</html>
