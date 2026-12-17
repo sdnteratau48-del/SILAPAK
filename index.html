@@ -400,7 +400,124 @@
                 </section>
 
                 <!-- ========================================================= -->
-                <!-- MENU 2: MASTER DATA GURU                                  -->
+                <!-- MENU 2: PROFIL SEKOLAH & LOGO KOP SURAT                   -->
+                <!-- ========================================================= -->
+                <section id="view-profil" class="tab-view hidden space-y-6">
+                    <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-800 bg-blue-50 px-3 py-1 rounded-full mb-2">
+                                    <i class="fa-solid fa-school"></i> Menu 2 &bull; Identitas & Kop Surat
+                                </span>
+                                <h2 class="font-heading text-2xl font-bold text-slate-900">Profil Sekolah & Logo Kop Surat</h2>
+                                <p class="text-sm text-slate-500 mt-1">Atur identitas sekolah, kepala sekolah, serta logo kop surat yang akan muncul secara otomatis pada setiap laporan resmi.</p>
+                            </div>
+                        </div>
+
+                        <!-- Pratinjau Live Kop Surat -->
+                        <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
+                            <p class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <i class="fa-solid fa-eye text-blue-800"></i> Pratinjau Kop Surat Resmi
+                            </p>
+                            <div id="live-kop-preview" class="bg-white border-b-4 border-double border-black p-4 sm:p-5 rounded-xl flex items-center justify-center gap-4 sm:gap-6 shadow-2xs paper-sheet">
+                                <!-- Dirender via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Form Pengaturan Profil & Logo -->
+                        <form id="form-profil" onsubmit="event.preventDefault(); saveSchoolProfile(false);" class="space-y-6">
+                            <!-- Unggah Logo -->
+                            <div class="bg-blue-50/70 p-5 rounded-2xl border border-blue-200 flex flex-col sm:flex-row items-center gap-5">
+                                <div class="w-24 h-24 rounded-2xl bg-white border border-blue-200 flex items-center justify-center p-2 shrink-0 shadow-2xs">
+                                    <img id="logo-preview-img" src="" alt="Preview Logo" class="max-w-full max-h-full object-contain hidden">
+                                </div>
+                                <div class="space-y-2.5 text-center sm:text-left flex-1">
+                                    <h3 class="font-heading font-bold text-sm text-blue-950">Logo Kop Surat Sekolah</h3>
+                                    <p class="text-xs text-slate-600">Gambar otomatis dikompresi (maks. 220&times;220 px) agar ringan dan aman tersimpan di browser.</p>
+                                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                                        <label class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs">
+                                            <i class="fa-solid fa-upload"></i> Unggah Logo
+                                            <input type="file" id="prof-logo-input" accept="image/*" onchange="handleLogoUpload(event)" class="hidden">
+                                        </label>
+                                        <button type="button" onclick="useDefaultLogo()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+                                            <i class="fa-solid fa-rotate-left text-blue-700"></i> Logo Default
+                                        </button>
+                                        <button type="button" onclick="removeLogo()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition cursor-pointer">
+                                            <i class="fa-solid fa-trash-can"></i> Hapus Logo
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Input Data Identitas Sekolah -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama Dinas / Yayasan (Kop Surat Baris Atas)</label>
+                                    <textarea id="prof-dinas" rows="2" oninput="renderLiveKopPreview()" placeholder="Contoh: PEMERINTAH KABUPATEN TABALONG&#10;DINAS PENDIDIKAN DAN KEBUDAYAAN" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none"></textarea>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama Sekolah <span class="text-red-500">*</span></label>
+                                    <input type="text" id="prof-sekolah" required oninput="renderLiveKopPreview()" placeholder="SD Negeri Teratau" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">NPSN</label>
+                                    <input type="text" id="prof-npsn" oninput="renderLiveKopPreview()" placeholder="30302990" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Alamat Sekolah</label>
+                                    <input type="text" id="prof-alamat" oninput="renderLiveKopPreview()" placeholder="Desa Teratau" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Kabupaten / Kota</label>
+                                    <input type="text" id="prof-kabupaten" placeholder="Tabalong" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama Kepala Sekolah <span class="text-red-500">*</span></label>
+                                    <input type="text" id="prof-kepsek" required placeholder="Syahrani, S.Pd" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">NIP Kepala Sekolah</label>
+                                    <input type="text" id="prof-nip-kepsek" placeholder="19820621 201503 1 002" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tahun Ajaran</label>
+                                    <input type="text" id="prof-ta" placeholder="2025/2026" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Semester</label>
+                                    <select id="prof-semester" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                        <option value="Ganjil">Ganjil</option>
+                                        <option value="Genap">Genap</option>
+                                        <option value="Ganjil (I)">Ganjil (I)</option>
+                                        <option value="Genap (II)">Genap (II)</option>
+                                    </select>
+                                </div>
+
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tempat Tanda Tangan Laporan</label>
+                                    <input type="text" id="prof-tempat-ttd" placeholder="Simpung Layung" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-800 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-slate-100 flex justify-end">
+                                <button type="submit" class="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md transition cursor-pointer">
+                                    <i class="fa-solid fa-floppy-disk"></i> Simpan Profil Sekolah & Logo
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- MENU 3: MASTER DATA GURU                                  -->
                 <!-- ========================================================= -->
                 <section id="view-guru" class="tab-view hidden space-y-6">
                     <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-slate-200/80">
@@ -1151,6 +1268,8 @@
 
             if (tabName === 'beranda') {
                 renderDashboard();
+            } else if (tabName === 'profil') {
+                loadProfilForm();
             }
 
             const sidebar = document.getElementById('sidebar');
@@ -1213,6 +1332,10 @@
             updateLogoPreviewUI();
             renderLiveKopPreview();
             updateSidebarProfil();
+        }
+
+        function loadProfilForm() {
+            loadProfil();
         }
 
         function updateLogoPreviewUI() {
